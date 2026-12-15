@@ -1,8 +1,9 @@
-"""Simulated data for DAWRA: one farm, divided into lots. Nothing here is a real farm."""
+"""Simulated data for DAWRA: one user, eight lots in four regions. The lots are not real farms."""
+
+import math
 
 # ---------- risk ----------
 WEIGHTS = {"heat": 0.40, "rain": 0.35, "soil": 0.25}   # our assumptions
-CLIMATE = {"heat": 80, "rain_deficit": 78}             # the same for the whole farm
 DROUGHT = {"heat": 14, "rain_deficit": 16}             # points added by the drought button
 HIGH_RISK = 75
 
@@ -15,10 +16,31 @@ SOILS = {
     "loamy": {"label": "Sol limoneux", "vulnerability": 30},
 }
 
-# ---------- the farm, in metres ----------
-WIDTH, HEIGHT = 400, 230
-ROAD = [0, 106, 400, 124]
-SLOPE, FLOW = 5, 90        # percent, and direction in degrees (90 = towards the bottom)
+# ---------- regions: the heat and rain scores are our assumptions, drier towards the south ----------
+def _mercator(lon, lat):
+    return math.radians(lon), math.log(math.tan(math.pi / 4 + math.radians(lat) / 2))
+
+
+def _place(lon, lat, centre, km, ratio):
+    """Position in percent inside a satellite picture `km` wide centred on `centre`."""
+    (x, y), (cx, cy) = _mercator(lon, lat), _mercator(*centre)
+    width = km / 6378.137 / math.cos(math.radians(centre[1]))
+    return [round(50 + 100 * (x - cx) / width, 1), round(50 - 100 * (y - cy) / (width * ratio), 1)]
+
+
+_COUNTRY = ((10.55, 34.75), 235, 1000 / 640)
+REGIONS = {
+    "sousse": {"label": "Sousse", "centre": (10.50, 35.80), "heat": 70, "rain_deficit": 62},
+    "sfax": {"label": "Sfax", "centre": (10.58, 34.85), "heat": 78, "rain_deficit": 76},
+    "djerba": {"label": "Djerba", "centre": (10.90, 33.80), "heat": 84, "rain_deficit": 86},
+    "zarzis": {"label": "Zarzis", "centre": (11.02, 33.50), "heat": 88, "rain_deficit": 90},
+}
+for _r in REGIONS.values():
+    _r["pos"] = _place(*_r["centre"], *_COUNTRY)
+
+# ---------- one lot, in metres ----------
+WIDTH, HEIGHT = 160, 140
+SLOPE = 5                  # percent
 NEAR_ROAD = 15             # metres
 ROAD_HALF_WIDTH = 4
 RUNOFF_MAX = 60            # index points right beside the road, our assumption
@@ -26,17 +48,22 @@ RUNOFF_REACH = 12          # metres: the effect is divided by about 2.7 every 12
 FLAT_SHARE = 0.3           # share that reaches each side when the ground is flat
 MAX_TREES = 60
 
-# id, soil, corners (top left, top right, bottom right, bottom left)
-LOTS = [
-    ("A", "sandy", [(4, 4), (96, 4), (104, 104), (4, 100)]),
-    ("B", "loamy", [(100, 4), (196, 4), (200, 108), (108, 104)]),
-    ("C", "limestone", [(200, 4), (306, 4), (298, 113), (204, 109)]),
-    ("D", "saline", [(310, 4), (396, 4), (396, 117), (302, 113)]),
-    ("E", "clay", [(4, 112), (112, 117), (102, 226), (4, 226)]),
-    ("F", "sandy", [(116, 117), (206, 121), (212, 226), (106, 226)]),
-    ("G", "limestone", [(210, 121), (300, 126), (308, 226), (216, 226)]),
-    ("H", "loamy", [(304, 126), (396, 130), (396, 226), (312, 226)]),
-]
+# Three shapes: corners, road, and flow direction in degrees (90 = down, 270 = up)
+_TOP = ([(10, 18), (151, 22), (146, 134), (14, 131)], [0, 10, 160, 14], 90)
+_BOTTOM = ([(13, 7), (147, 5), (152, 118), (8, 122)], [0, 130, 160, 126], 270)
+_SLANT = ([(8, 13), (152, 37), (147, 134), (13, 134)], [0, 4, 160, 30], 90)
+# id: region, soil, longitude and latitude of the satellite picture, shape
+LOTS = {
+    "A": ("sousse", "loamy", (10.42, 35.88), _TOP),
+    "B": ("sousse", "clay", (10.56, 35.75), _SLANT),
+    "C": ("sfax", "sandy", (10.50, 34.93), _BOTTOM),
+    "D": ("sfax", "limestone", (10.66, 34.80), _TOP),
+    "E": ("zarzis", "sandy", (11.06, 33.55), _SLANT),
+    "F": ("zarzis", "saline", (10.95, 33.45), _TOP),
+    "G": ("djerba", "limestone", (10.98, 33.81), _BOTTOM),
+    "H": ("djerba", "sandy", (10.80, 33.78), _TOP),
+}
+LOT_POS = {i: _place(*at, REGIONS[region]["centre"], 44, 0.64) for i, (region, _, at, _) in LOTS.items()}
 
 # ---------- materials: uplift is the estimated gain on each soil ----------
 MATERIALS = {
@@ -143,14 +170,25 @@ taille arbre arbres agneau cafeteria marche bois
 # Wastes shown in the complete graph: label, family
 CATALOGUE = [
     ("Fitoura", "olive_pomace"),
-    ("Fumier de mouton", "manure"), ("Fientes de volaille", "manure"),
-    ("Marc de café", "plant_organic"), ("Épluchures de légumes", "plant_organic"),
+    ("Fumier de mouton", "manure"),
+    ("Épluchures de légumes", "plant_organic"),
     ("Feuilles d'olivier", "plant_organic"), ("Marc de raisin", "plant_organic"),
     ("Paille", "plant_organic"), ("Tonte de gazon", "plant_organic"),
     ("Coques d'amande", "nut_shell"), ("Noyaux d'olive", "nut_shell"), ("Noyaux de datte", "nut_shell"),
-    ("Coques de pistache", "nut_shell"),
     ("Rameaux de taille", "wood"), ("Sciure de bois", "wood"),
     ("Palmes sèches", "palm"),
-    ("Margine brute", "margine"), ("Algues salées", "salty"), ("Saumure", "salty"),
-    ("Huile de moteur", "toxic"), ("Cendres", "toxic"), ("Plastique", "inert"),
+    ("Saumure", "salty"),
+    ("Huile de moteur", "toxic"), ("Plastique", "inert"),
 ]
+
+# Left out of the graph on purpose: the user adds them
+TO_ADD = ["Marc de café", "Coques de pistache", "Fientes de volaille", "Margine brute", "Algues salées", "Cendres"]
+
+# Words that name a soil in a question, without accents
+SOIL_WORDS = {
+    "sandy": ["sableux", "sableuse", "sabuleux", "sabuleuse", "sablonneux", "sable", "sandy", "ramli", "ramliya"],
+    "saline": ["salin", "saline", "salins", "sale", "salee", "sel", "mel7a", "malha"],
+    "limestone": ["calcaire", "calcaires", "calcareux", "kalsiya"],
+    "clay": ["argileux", "argileuse", "argile", "clay", "tin"],
+    "loamy": ["limoneux", "limoneuse", "limon", "loamy"],
+}

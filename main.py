@@ -47,6 +47,10 @@ class Waste(BaseModel):
         return v
 
 
+class Question(BaseModel):
+    question: str = Field(min_length=2, max_length=300)
+
+
 class Explain(BaseModel):
     lot_id: LotId
     compare_lot_id: LotId
@@ -75,7 +79,32 @@ def post_waste(body: Waste):
         family = llm.propose_family(body.name)
     with lock:
         waste = engine.add_waste(body.name, body.tonnes, family, ready)
-        return {"waste": waste, "state": engine.state()}
+        facts, state = {"dechet": engine.waste_facts(waste["node"])}, engine.state()
+    text, source = llm.answer(f"Quels sols conviennent à ce déchet : {body.name} ?", facts)
+    return {"waste": waste, "state": state, "text": text, "source": source}
+
+
+@app.post("/api/ask")
+def post_ask(body: Question):
+    """The graph gives the facts, the LLM only puts them into words."""
+    with lock:
+        soils, waste, missing = engine.find(body.question)
+        wastes = {a["label"]: n for n, a in engine.g.nodes(data=True) if a["type"] == "waste"}
+    if not (soils or waste or missing):
+        soils, waste = llm.pick_topic(body.question, wastes)
+    if missing:
+        return {"soils": [], "waste": None, "missing": missing, "source": "fixed",
+                "text": f"« {missing} » n'est pas encore dans le graphe. Ajoutez ce déchet pour voir les sols qui lui conviennent."}
+    if not (soils or waste):
+        return {"soils": [], "waste": None, "missing": None, "source": "fixed",
+                "text": "Nommez un sol (sableux, salin, calcaire, argileux ou limoneux) ou un déchet, par exemple : "
+                        "quels déchets pour un sol sableux ?"}
+    with lock:
+        if waste and waste not in engine.g:      # the app was reset meanwhile
+            raise HTTPException(409, "Le graphe a changé, reposez la question")
+        facts = {"dechet": engine.waste_facts(waste, soils)} if waste else {"sols": [engine.soil_facts(s) for s in soils]}
+    text, source = llm.answer(body.question, facts)
+    return {"soils": soils, "waste": waste, "missing": None, "text": text, "source": source}
 
 
 @app.post("/api/explain")
@@ -84,7 +113,7 @@ def post_explain(body: Explain):
         raise HTTPException(422, "Choisissez deux lots différents")
     with lock:
         lots = [engine.lot_view(i) for i in (body.lot_id, body.compare_lot_id)]
-    keys = ("id", "soil", "soil_label", "risk", "high", "near", "far", "advice")
+    keys = ("id", "region", "region_label", "climate", "soil", "soil_label", "risk", "high", "near", "far", "advice")
     facts = {"near_m": D.NEAR_ROAD, "lots": [{**{k: v[k] for k in keys}, "trees": len(v["trees"])} for v in lots]}
     text, source = llm.explain(facts, body.language)
     return {"facts": facts, "text": text, "source": source}
@@ -97,7 +126,7 @@ def post_reset():
         return engine.state()
 
 
-PAGES = {"/": "accueil", "/risque": "risque", "/graphe": "graphe", "/dechets": "dechets", "/methode": "methode"}
+PAGES = {"/": "accueil", "/risque": "risque", "/graphe": "graphe", "/methode": "methode"}
 
 
 def _page(name):
