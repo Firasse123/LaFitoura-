@@ -94,9 +94,25 @@ def post_reset():
         return engine.state()
 
 
-@app.get("/")
-def index():
-    return FileResponse(STATIC / "index.html", headers={"Cache-Control": "no-cache"})
+PAGES = {"/": "accueil", "/risque": "risque", "/graphe": "graphe", "/plan": "plan",
+         "/dechets": "dechets", "/methode": "methode"}
+
+
+def _page(name):
+    return lambda: FileResponse(STATIC / "pages" / f"{name}.html", headers={"Cache-Control": "no-cache"})
+
+
+for _path, _name in PAGES.items():
+    app.add_api_route(_path, _page(_name), include_in_schema=False)
+
+
+@app.middleware("http")
+async def fresh_assets(request, call_next):
+    """Browsers must recheck our files, so a fix is visible after a simple reload."""
+    response = await call_next(request)
+    if request.url.path.startswith("/static/"):
+        response.headers["Cache-Control"] = "no-cache"
+    return response
 
 
 app.mount("/static", StaticFiles(directory=STATIC), name="static")

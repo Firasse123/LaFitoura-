@@ -106,12 +106,17 @@ class Engine:
                 if self.g.edges[n, soil]["rel"] == "CONVIENT_A"}
 
     # ---------- risk and benefit ----------
-    def risk(self, plot):
+    def climate(self, plot):
+        """Heat and rain deficit, with the drought button applied."""
         heat, rain = plot["heat"], plot["rain_deficit"]
         if self.drought:
             extra = D.DROUGHT["south" if plot["lat"] < D.SOUTH_LAT else "north"]
             heat = min(100, heat + extra["heat"])
             rain = min(100, rain + extra["rain_deficit"])
+        return heat, rain
+
+    def risk(self, plot):
+        heat, rain = self.climate(plot)
         return 0.40 * heat + 0.35 * rain + 0.25 * D.SOILS[plot["soil"]]["vulnerability"]
 
     def benefit(self, plot, material, uplift):
@@ -203,12 +208,16 @@ class Engine:
                   else "high" if risk >= 75 else "low")
         options = {m: o for (i, m), o in self.options.items() if i == p["id"]}
         in_stock = [m for m in options if self.stock(m) > EPS] or list(options)
-        best = max(in_stock, key=lambda m: options[m]["net"])
+        heat, rain = self.climate(p)
+        # the material it mostly receives, otherwise the best one it could get
+        best = max(got, key=got.get) if got else max(in_stock, key=lambda m: options[m]["net"])
         reason = ("served" if covered > 1e-3 else
                   "cost_exceeds_benefit" if options[best]["net"] <= 0 else "others_first")
         return {
             **{k: p[k] for k in ("id", "farmer", "lat", "lon", "soil", "hectares", "trees")},
             "soil_label": D.SOILS[p["soil"]]["label"], "km": road_km(p), "risk": risk,
+            "heat": heat, "rain_deficit": rain,
+            "soil_vulnerability": D.SOILS[p["soil"]]["vulnerability"],
             "status": status, "reason": reason, "tonnes": round(sum(got.values()), 2),
             "trees_covered": int(covered + 1e-3),
             "received": [{"material": m, "label": D.MATERIALS[m]["label"], "tonnes": round(t, 2)}
