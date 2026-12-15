@@ -1,14 +1,16 @@
 """FastAPI routes. Run with ONE worker: the state lives in memory."""
 from pathlib import Path
 from threading import Lock
-from typing import Literal
+from typing import Annotated, Literal
 
 from fastapi import FastAPI, HTTPException
 from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field, field_validator
 
+import data as D
 import llm
+import zone
 from engine import Engine, match_waste, normalise
 
 STATIC = Path(__file__).with_name("static")
@@ -41,6 +43,18 @@ class Explain(BaseModel):
     plot_id: int
     compare_plot_id: int
     language: Literal["fr", "derja"] = "fr"
+
+
+Metre = Annotated[float, Field(ge=-20, le=160, allow_inf_nan=False)]
+
+
+class Zone(BaseModel):
+    plot_id: int
+    trees: list[tuple[Metre, Metre]] = Field(max_length=60)
+    road: tuple[Metre, Metre, Metre, Metre]
+    slope: float = Field(ge=0, le=10, allow_inf_nan=False)
+    flow: float = Field(ge=0, le=360, allow_inf_nan=False)
+    tonnes: float = Field(ge=0, le=100, allow_inf_nan=False)
 
 
 @app.get("/api/state")
@@ -87,6 +101,17 @@ def post_explain(body: Explain):
     return out
 
 
+@app.post("/api/zone")
+def post_zone(body: Zone):
+    """Water per tree inside one field. It reads the state and never changes the plan."""
+    plot = next((p for p in D.PLOTS if p["id"] == body.plot_id), None)
+    if plot is None:
+        raise HTTPException(404, "Parcelle inconnue")
+    with lock:
+        deficit, materials = engine.climate(plot)[1], engine.compatible(plot)
+    return zone.analyse(plot, deficit, materials, body.trees, body.road, body.slope, body.flow, body.tonnes)
+
+
 @app.post("/api/reset")
 def post_reset():
     with lock:
@@ -94,7 +119,7 @@ def post_reset():
         return engine.state()
 
 
-PAGES = {"/": "accueil", "/risque": "risque", "/graphe": "graphe", "/plan": "plan",
+PAGES = {"/": "accueil", "/risque": "risque", "/zone": "zone", "/graphe": "graphe", "/plan": "plan",
          "/dechets": "dechets", "/methode": "methode"}
 
 
