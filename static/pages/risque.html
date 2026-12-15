@@ -18,7 +18,8 @@
         <div class="regions" id="regions"></div>
       </div>
       <div class="plot" id="plot" hidden>
-      <figure class="sky"><img id="sky" alt=""><i></i><figcaption id="sky-t"></figcaption></figure>
+      <div class="views"><figure class="sky"><img id="sky" alt=""><i></i><figcaption id="sky-t"></figcaption></figure>
+      <figure class="grove"><img id="grove" alt=""><figcaption><span id="grove-t"></span> <a id="grove-a" target="_blank" rel="noopener"></a>, <a id="grove-l" target="_blank" rel="noopener"></a></figcaption></figure></div>
       <svg id="svg" viewBox="0 0 160 140" role="group" aria-label="Plan simulé du lot">
         <defs>
           <pattern id="p-sandy" width="9" height="9" patternUnits="userSpaceOnUse"><g fill="#a87b2f" opacity=".45"><circle cx="2" cy="2" r=".55"/><circle cx="6.5" cy="5" r=".45"/><circle cx="3" cy="7.5" r=".5"/></g></pattern>
@@ -104,6 +105,21 @@ function drawAtlas() {
   });
 }
 
+/* ---------- real olive groves, photographed elsewhere: illustration only ---------- */
+const BY = 'https://creativecommons.org/licenses/by/2.0/', BY_SA = 'https://creativecommons.org/licenses/by-sa/2.0/';
+const GROVES = {
+  toscane: ['en Toscane, Italie', 'Jacopo Marcovaldi', 'https://www.flickr.com/photos/8438877@N05/30729706435', 'CC BY 2.0', BY],
+  madrid: ['près de Madrid, Espagne', 'Lars Plougmann', 'https://www.flickr.com/photos/75062596@N00/220185657', 'CC BY-SA 2.0', BY_SA],
+  crete: ['en Crète, Grèce', 'Miguel Virkkunen Carvalho', 'https://www.flickr.com/photos/46076152@N05/10412172204', 'CC BY 2.0', BY],
+};
+const GROVE_OF = { sousse: 'toscane', sfax: 'madrid', zarzis: 'madrid', djerba: 'crete' };
+function drawGrove(region) {
+  const id = GROVE_OF[region], [place, author, page, licence, text] = GROVES[id];
+  $('grove').src = `/static/oliviers/${id}.jpg`; $('grove').alt = `Vraie oliveraie ${place}`;
+  $('grove-t').textContent = `Vrais oliviers, photo prise ailleurs : ${place}.`;
+  $('grove-a').textContent = author; $('grove-a').href = page; $('grove-l').textContent = licence; $('grove-l').href = text;
+}
+
 /* ---------- one lot ---------- */
 function drawFarm() {
   drawAtlas();
@@ -116,7 +132,8 @@ function drawFarm() {
     g.addEventListener('click', e => { if (!e.target.closest('.tree')) plant(e); });
     box.replaceChildren(g);
     $('sky').src = `/static/sat/lot-${open.toLowerCase()}.jpg`; $('sky').alt = `Photo satellite autour du lot ${open}, région de ${l.region_label}`;
-    $('sky-t').textContent = `${l.region_label}, vue réelle de 3 km de large`;
+    drawGrove(l.region);
+    $('sky-t').textContent = `${l.region_label}, vue satellite de 3 km`;
   }
   const g = box.firstChild;
   g.children[0].setAttribute('fill', SOIL['soil:' + l.soil][1]); g.children[1].setAttribute('fill', `url(#p-${l.soil})`);
