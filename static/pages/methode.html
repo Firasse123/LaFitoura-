@@ -2,22 +2,22 @@
 <html lang="fr">
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Méthode et limites, DAWRA</title>
+<title>Méthode et limites, LaFitoura</title>
 <link rel="icon" href="data:,"><link rel="stylesheet" href="/static/css/app.css">
 </head>
 <body>
 <main class="page">
   <div class="head">
     <h1>Ce que nous calculons, et ce que nous ne savons pas.</h1>
-    <p class="lede">DAWRA est un prototype. Une étude est réelle, le reste est simulé. Voici toutes les formules.</p>
+    <p class="lede">LaFitoura est un prototype. Les images sont réelles, les valeurs sont simulées. Voici toutes les formules.</p>
   </div>
   <div class="two prose">
     <section class="panel"><h2>Ce qui est réel</h2>
-      <p style="margin-top:.6rem">Rajhi et al., 2023, Journal of Arid Environments 218, 105058. Une oliveraie pluviale près de Zarzis, avec 180 kg de compost d'olive et d'algues par arbre.</p>
-      <ul><li>Deux ans après, les olives étaient environ 40 % plus lourdes.</li><li>Les rameaux étaient environ 15 % plus longs.</li><li>L'humidité différait en profondeur, pas nettement en surface.</li></ul></section>
+      <p style="margin-top:.6rem">Seules les images sont réelles. Le calcul ne les utilise pas.</p>
+      <ul><li>Les photos satellites des quatre régions (Sentinel-2, 2016).</li><li>Les photos d'oliviers, qui servent d'illustration.</li></ul></section>
     <section class="panel" style="--c:var(--amber)"><h2>Ce qui est simulé</h2>
       <p style="margin-top:.6rem">Nous avons inventé ces valeurs pour montrer la méthode.</p>
-      <ul><li>Les 8 lots, leurs arbres et leurs routes.</li><li>La chaleur, le manque de pluie et la nature des sols.</li><li>Le gain de toutes les matières sauf le compost de Zarzis, dont la valeur s'inspire de l'étude.</li></ul></section>
+      <ul><li>Les 8 lots, leurs arbres et leurs routes.</li><li>La chaleur, le manque de pluie et la nature des sols.</li><li>Les doses et le gain de toutes les matières.</li></ul></section>
   </div>
 
   <section class="section prose"><h2>1. Le risque</h2>
@@ -29,7 +29,7 @@
     <p>Les photos satellites des régions sont réelles (Sentinel-2, 2016), mais le calcul ne les utilise pas. Les mesures de Sentinel-2, avec des pixels de 10 à 20 m, pourraient montrer les zones sèches d'une vraie ferme, pas la soif exacte de chaque arbre.</p></section>
   <section class="section prose"><h2>3. Le lien entre déchets et sols</h2>
     <p>Chaque déchet a un traitement, qui donne une matière. Une matière est proposée pour un sol seulement si le graphe contient ce lien. Le compost de Zarzis contient des algues, qui peuvent apporter du sel : il n'est donc pas relié au sol salin.</p>
-    <p>Les gains affichés sont des hypothèses, sauf celui du compost de Zarzis sur sol sableux, inspiré de l'étude. Il porte sur le poids des olives, pas sur la récolte totale.</p></section>
+    <p>Tous les gains affichés sont des hypothèses. Ils portent sur le poids des olives, pas sur la récolte totale.</p></section>
   <section class="section prose"><h2>4. Le rôle de l'IA</h2>
     <p>Elle met en phrases les liens lus dans le graphe, et peut proposer la famille d'un déchet inconnu. Elle ne décide jamais qu'un déchet est sûr. Si elle écrit un nombre absent de nos données, sa réponse est remplacée par une phrase fixe.</p></section>
   <section class="section prose"><h2>Avant un usage réel</h2>
