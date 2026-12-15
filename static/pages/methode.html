@@ -17,21 +17,21 @@
       <ul><li>Deux ans après, les olives étaient environ 40 % plus lourdes.</li><li>Les rameaux étaient environ 15 % plus longs.</li><li>L'humidité différait en profondeur, pas nettement en surface.</li></ul></section>
     <section class="panel" style="--c:var(--amber)"><h2>Ce qui est simulé</h2>
       <p style="margin-top:.6rem">Nous avons inventé ces valeurs pour montrer la méthode.</p>
-      <ul><li>La ferme, ses 8 lots, ses arbres et sa route.</li><li>La chaleur, le manque de pluie et la nature des sols.</li><li>Le gain de toutes les matières sauf le compost de Zarzis, dont la valeur s'inspire de l'étude.</li></ul></section>
+      <ul><li>Les 8 lots, leurs arbres et leurs routes.</li><li>La chaleur, le manque de pluie et la nature des sols.</li><li>Le gain de toutes les matières sauf le compost de Zarzis, dont la valeur s'inspire de l'étude.</li></ul></section>
   </div>
 
   <section class="section prose"><h2>1. Le risque</h2>
     <div class="formula">risque d'un arbre = 0,40 × chaleur + 0,35 × manque d'eau + 0,25 × fragilité du sol</div>
-    <p>Le risque d'un lot est la moyenne de ses arbres. Les poids et la fragilité des sols sont nos hypothèses, pas des valeurs publiées. Le score compare des arbres et des lots ; il ne prédit pas la météo.</p></section>
+    <p>La chaleur et le manque de pluie dépendent de la région. Le risque d'un lot est la moyenne de ses arbres. Les poids et la fragilité des sols sont nos hypothèses, pas des valeurs publiées. Le score compare des arbres et des lots ; il ne prédit pas la météo.</p></section>
   <section class="section prose"><h2>2. L'eau de la route</h2>
     <div class="formula">manque d'eau d'un arbre = manque de pluie − ruissellement de la route</div>
-    <p>La pluie est la même dans toute la ferme. La route n'absorbe pas l'eau : une partie ruisselle vers les arbres voisins. L'effet baisse avec la distance et dépend de la pente. Sa force et sa portée sont nos hypothèses.</p>
-    <p>C'est une simulation : aucun satellite n'est utilisé aujourd'hui. Les images Sentinel-2, avec des pixels de 10 à 20 m, pourraient montrer les zones sèches d'une vraie ferme, pas la soif exacte de chaque arbre.</p></section>
+    <p>La pluie est la même dans tout un lot. La route n'absorbe pas l'eau : une partie ruisselle vers les arbres voisins. L'effet baisse avec la distance et dépend de la pente. Sa force et sa portée sont nos hypothèses.</p>
+    <p>Les photos satellites des régions sont réelles (Sentinel-2, 2016), mais le calcul ne les utilise pas. Les mesures de Sentinel-2, avec des pixels de 10 à 20 m, pourraient montrer les zones sèches d'une vraie ferme, pas la soif exacte de chaque arbre.</p></section>
   <section class="section prose"><h2>3. Le lien entre déchets et sols</h2>
     <p>Chaque déchet a un traitement, qui donne une matière. Une matière est proposée pour un sol seulement si le graphe contient ce lien. Le compost de Zarzis contient des algues, qui peuvent apporter du sel : il n'est donc pas relié au sol salin.</p>
     <p>Les gains affichés sont des hypothèses, sauf celui du compost de Zarzis sur sol sableux, inspiré de l'étude. Il porte sur le poids des olives, pas sur la récolte totale.</p></section>
   <section class="section prose"><h2>4. Le rôle de l'IA</h2>
-    <p>Elle peut proposer la famille d'un déchet inconnu et rédiger une explication. Elle ne décide jamais qu'un déchet est sûr. Si elle écrit un nombre absent de nos données, sa réponse est remplacée par une phrase fixe.</p></section>
+    <p>Elle met en phrases les liens lus dans le graphe, et peut proposer la famille d'un déchet inconnu. Elle ne décide jamais qu'un déchet est sûr. Si elle écrit un nombre absent de nos données, sa réponse est remplacée par une phrase fixe.</p></section>
   <section class="section prose"><h2>Avant un usage réel</h2>
     <div class="cols3" style="margin-top:1rem">
       <div class="panel"><h3>Valider</h3><p>Un agronome doit revoir les poids, les sols, les doses et les gains.</p></div>

@@ -11,16 +11,29 @@
     <h1>Quel déchet pour quel sol ?</h1>
     <div><p style="font-weight:650;margin-bottom:.5rem" id="soils-l">Choisissez vos sols, un ou plusieurs</p><div class="soils" id="soils" role="group" aria-labelledby="soils-l"></div></div>
   </div>
-  <div class="stage"><div class="graph full" id="full"></div></div>
-  <div class="panel answer" id="answer" aria-live="polite"><h2 id="t"></h2><p id="x"></p></div>
+  <div class="lab">
+    <div class="stage"><div class="graph full" id="full"></div></div>
+    <aside class="panel talk">
+      <form id="ask"><h2><label for="question">Demandez au graphe</label></h2>
+        <textarea id="question" rows="2" maxlength="300" required placeholder="Quels déchets pour un sol sableux ?"></textarea>
+        <button class="primary" id="ask-go">Demander</button></form>
+      <div class="chips" id="examples" role="group" aria-label="Exemples de questions"></div>
+      <hr>
+      <form id="add"><h2><label for="name">Ajoutez un déchet</label></h2>
+        <div class="duo"><input id="name" maxlength="60" required autocomplete="off" placeholder="Marc de café"><input id="tonnes" type="number" min="0.1" max="100" step="0.1" value="4" required aria-label="Tonnes"><span>tonnes</span></div>
+        <button class="primary" id="add-go">Ajouter au graphe</button></form>
+      <div class="chips" id="to-add" role="group" aria-label="Déchets à ajouter"></div>
+    </aside>
+  </div>
+  <div class="panel answer" id="answer" aria-live="polite"><h2 id="t"></h2><p id="x"></p><p class="by" id="by" hidden></p></div>
 
-  <section class="section">
+  <section class="section" style="margin-top:1.6rem">
     <h2 id="mini-t">Le chemin jusqu'à vos lots</h2>
     <p class="lede" id="mini-x"></p>
     <div class="stage"><div class="graph" id="mini"></div></div>
   </section>
 
-  <section class="section">
+  <section class="section" id="cards">
     <h2 id="match-t"></h2>
     <p class="lede">Le gain est une estimation sur le poids des olives. Seul le compost de Zarzis s'appuie sur une étude, les autres gains sont des hypothèses.</p>
     <div class="match" id="match"></div>
@@ -28,19 +41,20 @@
 </main>
 <script src="/static/vendor/force-graph.min.js"></script>
 <script type="module">
-import { $, num, el, start } from '/static/js/common.js';
-import { createFull, createMini, forSoils, SOIL } from '/static/js/graph.js';
-let S, chosen = [], first = true;
+import { $, num, el, api, guard, start, calm } from '/static/js/common.js';
+import { createFull, createMini, forSoils, forWaste, SOIL } from '/static/js/graph.js';
+let S, chosen = [], first = true, focus = null;      // focus: the waste shown in the mini graph
 const label = id => S.graph.nodes.find(n => n.id === id).label;
 const lower = t => t[0].toLowerCase() + t.slice(1);
 const list = a => a.length > 1 ? a.slice(0, -1).join(', ') + ' et ' + a.at(-1) : a[0] || '';
-function say(title, text, color = 'var(--moss)') { $('t').textContent = title; $('x').textContent = text; $('answer').style.setProperty('--c', color); }
+function say(title, text, color = 'var(--moss)') { $('t').textContent = title; $('x').textContent = text; $('answer').style.setProperty('--c', color); $('by').hidden = true; }
 const wastesOf = m => S.graph.links.filter(l => l.material === m).map(l => label(l.source));
 const soilsOf = m => S.graph.links.filter(l => l.uplift && l.source === m).sort((a, b) => b.uplift - a.uplift).map(l => `${lower(label(l.target))} (+${num(l.uplift * 100)} %)`);
 
 const full = createFull($('full'), { onNode(n) {
   if (n.type === 'soil') return toggle(n.id);
   full.light([n.id]);
+  if (n.type === 'waste') { chosen = []; focus = n.id; below(); }
   const m = n.id.split(':')[1], link = S.graph.links.find(l => l.source === n.id);
   if (n.type === 'waste') link.material
     ? say(n.label, `Devient : ${lower(label('material:' + link.material))}. Convient au ${list(soilsOf('material:' + link.material))}.`, '#a97a45')
@@ -52,19 +66,30 @@ const full = createFull($('full'), { onNode(n) {
 const mini = createMini($('mini'), { onNode(n) { if (n.type === 'lot') location.href = '/risque?lot=' + n.id.split(':')[1]; else if (n.type === 'soil') toggle(n.id); } });
 window.dawraGraph = { full, mini };
 
-function toggle(id) { chosen = chosen.includes(id) ? chosen.filter(s => s !== id) : [...chosen, id]; update(); }
+function toggle(id) { focus = null; chosen = chosen.includes(id) ? chosen.filter(s => s !== id) : [...chosen, id]; update(); }
 function update() {
-  for (const b of $('soils').children) b.setAttribute('aria-pressed', chosen.includes(b.dataset.id));
-  full.light(chosen);
-  const names = chosen.map(s => lower(label(s))), soils = chosen.length ? chosen : ['soil:sandy'];
+  full.light(focus ? [focus] : chosen);
+  const names = chosen.map(s => lower(label(s)));
   if (!chosen.length) say('Tous les liens entre déchets et sols', 'Choisissez un sol pour voir les déchets qui lui conviennent, ou cliquez sur n\'importe quel élément. Les déchets en rouge sont bloqués par une règle.');
   else {
     const mats = new Set(S.graph.links.filter(l => l.uplift && chosen.includes(l.target)).map(l => l.source.split(':')[1]));
     const n = S.graph.links.filter(l => l.material && mats.has(l.material)).length;
     say(list(names)[0].toUpperCase() + list(names).slice(1), `${n} déchets peuvent aider ${chosen.length > 1 ? 'au moins un de ces sols' : 'ce sol'}, grâce à ${mats.size} matières. Plus le lien vers le sol est épais, plus le gain estimé est grand.`);
   }
+  below();
+}
+/** Mini graph and material cards, for the chosen soils or for one waste. */
+function below() {
+  for (const b of $('soils').children) b.setAttribute('aria-pressed', chosen.includes(b.dataset.id));
+  const soils = chosen.length ? chosen : ['soil:sandy'];
+  $('cards').hidden = !!focus;
+  if (focus) {
+    const l = S.graph.links.find(x => x.source === focus);
+    $('mini-x').textContent = l.material ? `${label(focus)} : son traitement, sa matière, les sols qui conviennent et les lots concernés.` : `${label(focus)} s'arrête devant une règle et n'atteint aucun sol.`;
+    mini.show(forWaste(S.graph, focus)); return;
+  }
   const shown = soils.map(s => lower(label(s)));
-  $('mini-x').textContent = `${chosen.length ? '' : 'Exemple avec le sol sableux. '}Les 3 meilleures matières ${soils.length > 1 ? 'de chaque sol' : 'de ce sol'}, les déchets pour les fabriquer, et les lots de la ferme concernés.`;
+  $('mini-x').textContent = `${chosen.length ? '' : 'Exemple avec le sol sableux. '}Les 3 meilleures matières ${soils.length > 1 ? 'de chaque sol' : 'de ce sol'}, les déchets pour les fabriquer, et les lots concernés.`;
   mini.show(forSoils(S.graph, soils));
   $('match-t').textContent = `Tout ce qui convient au ${list(shown)}`;
   const links = S.graph.links.filter(l => l.uplift && soils.includes(l.target));
@@ -74,7 +99,35 @@ function update() {
     soils.length > 1 ? el('p', { className: 'note', textContent: ls.map(l => `${label(l.target).replace('Sol ', '')} +${num(l.uplift * 100)} %`).join(', ') }) : null,
     el('p', { textContent: `Avec : ${list([...new Set(wastesOf(m.split(':')[1]))].map(lower))}.` }))));
 }
-start((state, reset) => {
+/* ---------- questions and new wastes ---------- */
+function show(title, r, color) {
+  say(title, r.text, color);
+  $('by').textContent = r.source === 'gemini' ? 'Rédigé par Gemini à partir des liens du graphe, estimations à valider.' : 'Réponse lue directement dans le graphe, estimations à valider.'; $('by').hidden = false;
+  $('answer').scrollIntoView({ behavior: calm ? 'auto' : 'smooth', block: 'start' });
+}
+const wait = async (button, text, job) => {
+  const old = button.textContent; button.disabled = true; button.textContent = text;
+  try { await job(); } finally { button.disabled = false; button.textContent = old; }
+};
+const ask = guard(q => wait($('ask-go'), 'Lecture du graphe…', async () => {
+  const r = await api('ask', { question: q });
+  if (r.missing) { $('name').value = r.missing[0].toUpperCase() + r.missing.slice(1); $('name').focus({ preventScroll: true }); }
+  if (r.waste || r.soils.length) { focus = r.waste; chosen = r.waste ? [] : r.soils.map(s => 'soil:' + s); update(); }
+  show(q, r, r.waste && S.graph.nodes.find(n => n.id === r.waste).blocked ? 'var(--ember)' : 'var(--moss)');
+}));
+const add = guard(name => wait($('add-go'), 'Vérification…', async () => {
+  const r = await api('waste', { name, tonnes: +$('tonnes').value }), w = r.waste;
+  paint(r.state); $('name').value = ''; focus = w.node; chosen = []; update();
+  if (w.accepted) r.text += ` Vos ${num(w.tonnes)} t brutes donnent environ ${num(w.output_tonnes)} t, de quoi couvrir ${num(w.trees)} arbre${w.trees > 1 ? 's' : ''}.`;
+  show(`${w.accepted ? 'Accepté' : 'Bloqué'} : ${w.name}`, r, w.accepted ? 'var(--moss)' : 'var(--ember)');
+}));
+$('ask').addEventListener('submit', e => { e.preventDefault(); ask($('question').value.trim()); });
+$('question').addEventListener('keydown', e => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); $('ask').requestSubmit(); } });
+$('add').addEventListener('submit', e => { e.preventDefault(); add($('name').value); });
+for (const q of ['Quels déchets pour un sol sableux ?', 'Mon sol est salin, que faire ?', 'Où utiliser la fitoura ?'])
+  $('examples').append(el('button', { type: 'button', className: 'ghost', textContent: q, onclick: () => { $('question').value = q; ask(q); } }));
+
+const paint = start((state, reset) => {
   S = state;
   if (!$('soils').children.length) for (const s of S.soils) {
     const id = 'soil:' + s.id, [a, b, d] = SOIL[id];
@@ -82,9 +135,12 @@ start((state, reset) => {
     btn.dataset.id = id; $('soils').append(btn);
   }
   full.show(S.graph);
-  if (reset) chosen = [];
+  $('to-add').replaceChildren(...S.to_add.map(n => el('button', { type: 'button', className: 'ghost', textContent: '+ ' + n, onclick: () => { if ($('tonnes').reportValidity()) add(n); } })));
+  if (reset) { chosen = []; focus = null; $('question').value = $('name').value = ''; $('tonnes').value = 4; }
   else if (first) { const want = 'soil:' + new URLSearchParams(location.search).get('sol'); if (SOIL[want]) chosen = [want]; }
+  const hash = first && location.hash.slice(1);
   first = false; update();
+  if (hash === 'question' || hash === 'name') $(hash).focus();
 });
 </script>
 </body>

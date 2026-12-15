@@ -6,7 +6,7 @@ export const one = n => n.toLocaleString('fr-FR', { minimumFractionDigits: 1, ma
 export const C = { ember: '#b5402f', amber: '#dd9630', moss: '#3f7a4a', lake: '#2b7d9c', ink: '#1d3b36' };
 export const riskColor = r => r >= 75 ? C.ember : r >= 65 ? C.amber : C.moss;
 
-const PAGES = [['/', 'Accueil'], ['/risque', 'Risque par lots'], ['/graphe', 'Graphe'], ['/dechets', 'Déchets'], ['/methode', 'Méthode']];
+const PAGES = [['/', 'Accueil'], ['/risque', 'Risque par lots'], ['/graphe', 'Graphe'], ['/methode', 'Méthode']];
 
 /** Create an element. Text always goes through textContent. */
 export function el(tag, props = {}, ...kids) {
@@ -28,6 +28,7 @@ export function api(path, body) {
       r = await fetch('/api/' + path, body === undefined ? {} : {
         method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
     } catch { throw new Error('Le serveur ne répond pas. Relancez uvicorn, puis réessayez.'); }
+    if (r.status === 409) throw new Error('Le graphe a changé. Reposez la question.');
     if (!r.ok) throw new Error(r.status === 422 ? 'Vérifiez les valeurs saisies.' : `Le serveur a répondu avec une erreur ${r.status}.`);
     return r.json();
   });
@@ -74,7 +75,7 @@ export function start(render) {
     el('a', { className: 'brand', href: '/', textContent: 'DAWRA' }), nav,
     el('div', { className: 'tags' }, tagDry, el('span', { className: 'tag', textContent: 'Données simulées' }), reset))));
   document.body.append(el('footer', { className: 'foot', textContent:
-    'La ferme, les arbres, les sols et le climat sont simulés. Les risques et les gains sont des estimations, à valider par un agronome.' }));
+    'Les lots, les arbres, les sols et le climat sont simulés. Les risques et les gains sont des estimations, à valider par un agronome. Photos : Sentinel-2 cloudless 2016, s2maps.eu, par EOX IT Services GmbH (contient des données Copernicus Sentinel modifiées 2016 et 2017). Elles ne servent pas au calcul.' }));
   const load = guard(async () => paint(await api('state'), false));
   addEventListener('pageshow', e => { if (e.persisted) load(); });
   load();

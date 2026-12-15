@@ -10,8 +10,8 @@
   <section class="hero">
     <div>
       <h1>Nos déchets protègent les oliviers qui ont soif.</h1>
-      <p class="lede">On ne peut pas protéger tous les oliviers. DAWRA compare les lots d'une ferme, repère les arbres les plus menacés par la sécheresse, et dit quel déchet convient à quel sol.</p>
-      <div class="go"><a class="primary" href="/risque">Voir les lots menacés</a><a class="ghost" style="padding:.7rem 1.3rem" href="/dechets">Donner un déchet</a></div>
+      <p class="lede">On ne peut pas protéger tous les oliviers. DAWRA compare des lots de Sousse à Zarzis, repère les arbres les plus menacés par la sécheresse, et dit quel déchet convient à quel sol.</p>
+      <div class="go"><a class="primary" href="/risque">Voir les lots menacés</a><a class="ghost" style="padding:.7rem 1.3rem" href="/graphe#question">Poser une question</a></div>
     </div>
     <div class="scene" id="scene">
       <button type="button" id="flip">Voir sans protection</button>
@@ -26,7 +26,7 @@
         <g fill="#dd9630"><rect x="116" y="62" width="26" height="50" rx="6"/><rect x="150" y="72" width="26" height="40" rx="6"/><rect x="184" y="84" width="26" height="28" rx="6"/><rect x="218" y="92" width="26" height="20" rx="6"/></g>
         <path d="M36 58H256" stroke="#1d3b36" stroke-width="2" stroke-dasharray="6 5"/>
       </svg>
-      <div><h2>Risque par lots</h2><p>Comparez les sols de la ferme, puis ouvrez un lot pour voir ses arbres, près ou loin de la route.</p><strong id="f-risk">&nbsp;</strong></div>
+      <div><h2>Risque par lots</h2><p>Comparez quatre régions vues du ciel, puis ouvrez un lot pour voir ses arbres, près ou loin de la route.</p><strong id="f-risk">&nbsp;</strong></div>
     </a>
     <a class="feature" href="/graphe">
       <svg viewBox="0 0 280 136" style="--bg:#e4eee2" aria-hidden="true">
@@ -37,13 +37,13 @@
       </svg>
       <div><h2>Graphe</h2><p>Choisissez vos sols. Le graphe montre les déchets qui leur conviennent, et comment les transformer.</p><strong id="f-graph">&nbsp;</strong></div>
     </a>
-    <a class="feature" href="/dechets">
+    <a class="feature" href="/graphe#name">
       <svg viewBox="0 0 280 136" style="--bg:#f8ecca" aria-hidden="true">
         <path d="M62 50c14-10 34-6 40 6s0 34-16 38-34-4-36-18 2-18 12-26Z" fill="#a97a45"/><g fill="#6d4a25"><circle cx="72" cy="66" r="4"/><circle cx="88" cy="62" r="3"/><circle cx="84" cy="82" r="5"/></g>
         <path d="M122 68h30m-9-9 10 9-10 9" fill="none" stroke="#1d3b36" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>
         <path d="M172 86q8-46 58-44q0 46-58 44Zm0 0 34-26" fill="#86bd5f" stroke="#3f7a4a" stroke-width="3"/>
       </svg>
-      <div><h2>Déchets</h2><p>Nommez n'importe quel déchet. Les règles l'acceptent, le font traiter ou le bloquent.</p><strong>Un déchet inconnu est toujours bloqué.</strong></div>
+      <div><h2>Vos déchets</h2><p>Ajoutez un déchet au graphe. DAWRA explique quels sols lui conviennent, ou pourquoi il est bloqué.</p><strong>Un déchet inconnu est toujours bloqué.</strong></div>
     </a>
   </section>
 
@@ -75,7 +75,7 @@ $('flip').addEventListener('click', () => {
 });
 start(S => {
   const top = S.lots.filter(l => l.risk !== null).sort((a, b) => b.risk - a.risk)[0];
-  $('f-risk').textContent = top ? `Le lot ${top.id}, ${top.soil_label.toLowerCase()}, est le plus menacé : ${num(top.risk)} sur 100.` : 'Plantez des arbres pour commencer.';
+  $('f-risk').textContent = top ? `Le lot ${top.id}, à ${top.region_label}, est le plus menacé : ${num(top.risk)} sur 100.` : 'Plantez des arbres pour commencer.';
   const w = S.graph.nodes.filter(n => n.type === 'waste');
   $('f-graph').textContent = `${w.length} déchets et ${S.soils.length} sols, dont ${w.filter(n => n.blocked).length} déchets bloqués.`;
 });

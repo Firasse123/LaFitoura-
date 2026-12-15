@@ -264,7 +264,7 @@ export function createFull(node, { onNode } = {}) {
   const v = stage(node, {
     onNode, hit: (n, c) => { c.beginPath(); c.arc(n.x, n.y, SIZE[n.type] + 5, 0, 7); c.fill(); }, from: n => [n.tx, n.ty],
     place(w, box) {
-      w.W = Math.max(box.clientWidth, 1080); w.H = box.clientHeight;
+      w.W = Math.max(box.clientWidth, 900); w.H = box.clientHeight;
       const all = [...w.nodes.values()], type = t => all.filter(n => n.type === t);
       const linkOf = new Map(w.raw.filter(l => l.source.startsWith('waste')).map(l => [l.source, l]));
       const mats = ['zarzis_multi_compost', 'composted_fitoura', 'composted_manure', 'plant_compost', 'almond_shell_biochar', 'wood_mulch', 'palm_mulch'];
