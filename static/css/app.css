@@ -228,3 +228,21 @@ td a { font-weight: 600; }
   *, *::before, *::after { transition-duration: .01ms !important; animation-duration: .01ms !important; animation-iteration-count: 1 !important; }
   @view-transition { navigation: none; }
 }
+
+/* ---------- zone ---------- */
+.field { position: relative; border-radius: 22px; overflow: hidden; border: 1.5px solid var(--line); background: #ead9b0; align-self: start; }
+.field svg { display: block; width: 100%; touch-action: none; cursor: copy; user-select: none; }
+.field .cell { transition: fill .5s; pointer-events: none; }
+.field .tree, .field .grip { cursor: grab; outline: none; }
+.field .tree:focus-visible .halo, .field .tree.on .halo { stroke: var(--ink); stroke-width: .8; }
+.field .grip:focus-visible { stroke: var(--lamp); stroke-width: 1; }
+.field .crown { transition: fill .4s; }
+.field text { font: 750 3.1px "Bricolage Grotesque", sans-serif; text-anchor: middle; fill: #fff; pointer-events: none; }
+.runoff { stroke: var(--lake); stroke-width: .7; stroke-linecap: round; stroke-dasharray: 2.5 3.5; animation: run 1.4s linear infinite; pointer-events: none; }
+@keyframes run { to { stroke-dashoffset: -6; } }
+.scale { display: grid; grid-template-columns: auto 1fr auto; gap: .6rem; align-items: center; font-size: var(--small); color: var(--soft); margin-top: .7rem; }
+.scale i { height: .7rem; border-radius: 99px; background: linear-gradient(90deg, #ecd6a2, #9dbfae, #2b7d9c); }
+.knobs { display: grid; gap: .9rem; margin-top: 1rem; }
+.knobs label { display: flex; justify-content: space-between; font-weight: 600; }
+.knobs output { font-weight: 800; font-stretch: 82%; font-size: 1.15rem; }
+.zone-key { align-items: center; display: flex; flex-wrap: wrap; gap: .3rem 1.1rem; font-size: var(--small); font-weight: 600; margin-top: .7rem; }

@@ -6,7 +6,7 @@ export const one = n => n.toLocaleString('fr-FR', { minimumFractionDigits: 1, ma
 export const C = { ember: '#b5402f', amber: '#dd9630', moss: '#3f7a4a', lake: '#2b7d9c', ink: '#1d3b36' };
 export const riskColor = p => p.risk >= 75 ? C.ember : C.amber;
 
-const PAGES = [['/', 'Accueil'], ['/risque', 'Risque'], ['/graphe', 'Graphe'], ['/plan', 'Plan'], ['/dechets', 'Déchets'], ['/methode', 'Méthode']];
+const PAGES = [['/', 'Accueil'], ['/risque', 'Risque'], ['/zone', 'Zone'], ['/graphe', 'Graphe'], ['/plan', 'Plan'], ['/dechets', 'Déchets'], ['/methode', 'Méthode']];
 
 /** Create an element. Text always goes through textContent. */
 export function el(tag, props = {}, ...kids) {

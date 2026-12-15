@@ -24,7 +24,7 @@
         <li style="--c:#a97a45"><span>Fragilité du sol<small id="d-soil"></small></span><b id="v-soil"></b></li>
       </ul>
       <p class="total"><span>Risque total</span><span id="sum"></span></p>
-      <div class="tools" style="margin:1rem 0 0"><a class="primary" id="why" href="/graphe">Pourquoi ce choix ?</a><button class="ghost" id="drought" aria-pressed="false">Simuler une sécheresse</button></div>
+      <div class="tools" style="margin:1rem 0 0"><a class="primary" id="why" href="/graphe">Pourquoi ce choix ?</a><a class="ghost" id="zone" href="/zone">Voir arbre par arbre</a><button class="ghost" id="drought" aria-pressed="false">Simuler une sécheresse</button></div>
     </section>
   </div>
 
@@ -62,7 +62,7 @@ function detail() {
     $('d-' + key).textContent = `note ${num(v)} × ${w * 100} %`;
   }
   $('sum').textContent = `${num(p.risk)} sur 100`;
-  $('why').href = `/graphe?a=${p.id}`;
+  $('why').href = `/graphe?a=${p.id}`; $('zone').href = `/zone?p=${p.id}`;
   map.update(S, [p.id]);
   for (const b of $('ranks').children) b.setAttribute('aria-pressed', +b.dataset.id === p.id);
 }

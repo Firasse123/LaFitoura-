@@ -1,0 +1,187 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Zone, arbre par arbre, DAWRA</title>
+<link rel="icon" href="data:,"><link rel="stylesheet" href="/static/css/app.css">
+</head>
+<body>
+<main class="page">
+  <div class="head" style="margin-bottom:1rem">
+    <h1>Dans un champ, quels arbres ont soif ?</h1>
+    <p class="lede">La pluie tombe partout pareil, mais la route n'absorbe pas l'eau : elle ruisselle vers ses voisins. Cliquez pour planter un arbre, glissez les arbres et la route.</p>
+  </div>
+  <div class="bench">
+    <div>
+      <div class="field"><svg id="svg" viewBox="0 0 140 90" role="group" aria-label="Champ de 140 m sur 90 m">
+        <g id="cells"></g><g id="run"></g>
+        <line id="road" stroke="#6f7573" stroke-width="6" stroke-linecap="square"/><line id="mark" stroke="#fff" stroke-width=".5" stroke-dasharray="3 3"/>
+        <circle class="grip" id="g0" r="3.2" fill="#fff" stroke="#1d3b36" stroke-width=".7" tabindex="0" role="button" aria-label="Premier bout de la route"/>
+        <circle class="grip" id="g1" r="3.2" fill="#fff" stroke="#1d3b36" stroke-width=".7" tabindex="0" role="button" aria-label="Deuxième bout de la route"/>
+        <g id="trees"></g>
+      </svg></div>
+      <div class="scale"><span>Sec</span><i></i><span>Bien arrosé, par carré de 10 m</span></div>
+      <div class="zone-key"><span class="tag">Simulation, pas une image satellite</span><span><i class="dot" style="--c:var(--moss)"></i>Reçoit la matière, dans cet ordre</span><span><i class="dot" style="--c:var(--ember)"></i>A soif, mais plus de stock</span><span><i class="dot" style="--c:var(--lake)"></i>Assez d'eau</span></div>
+    </div>
+    <section class="panel">
+      <h2 id="title" aria-live="polite">&nbsp;</h2>
+      <p id="text" style="margin-top:.4rem">&nbsp;</p>
+      <div class="knobs">
+        <div><label for="plot">Parcelle</label><select id="plot" style="width:100%;margin-top:.3rem"></select></div>
+        <div><label for="tonnes"><span id="mat">Matière</span><output id="tonnes-out"></output></label><input type="range" id="tonnes" min="0" step="0.01"></div>
+        <div><label for="slope">Pente du terrain <output id="slope-out"></output></label><input type="range" id="slope" min="0" max="10" step="1" value="8"></div>
+        <div><label id="flow-l">L'eau coule vers</label><div class="seg" id="flow" role="group" aria-labelledby="flow-l" style="margin-top:.3rem">
+          <button type="button" data-d="90" aria-pressed="true">Le bas</button><button type="button" data-d="270" aria-pressed="false">Le haut</button><button type="button" data-d="180" aria-pressed="false">La gauche</button><button type="button" data-d="0" aria-pressed="false">La droite</button></div></div>
+      </div>
+      <div class="total" style="display:block;font-weight:400"><p id="picked" aria-live="polite">Cliquez sur un arbre pour voir son calcul.</p>
+        <div class="tools" style="margin:.7rem 0 0"><button class="ghost" id="del" disabled>Retirer cet arbre</button><button class="ghost" id="again">Replacer les arbres</button></div></div>
+    </section>
+  </div>
+
+  <section class="section">
+    <h2>Ce que le satellite changera</h2>
+    <p class="lede">Aujourd'hui, l'eau de cette page est simulée. Voici comment la remplacer par des mesures.</p>
+    <div class="cols3">
+      <div class="panel"><h3>Aujourd'hui</h3><p>La pluie vient de la parcelle simulée. La distance à la route et la pente donnent le ruissellement.</p></div>
+      <div class="panel"><h3>Demain</h3><p>Les images Sentinel-2 montreront l'état de la végétation, par carrés de 10 à 20 m, à la place de nos carrés simulés.</p></div>
+      <div class="panel"><h3>La limite</h3><p>Un satellite voit une zone sèche, pas la soif exacte d'un arbre. Une visite sur place reste nécessaire.</p></div>
+    </div>
+  </section>
+</main>
+<script type="module">
+import { $, num, api, toast, start } from '/static/js/common.js';
+const NS = 'http://www.w3.org/2000/svg', FW = 140, FH = 90;
+const svgEl = (t, a = {}) => { const e = document.createElementNS(NS, t); for (const k in a) e.setAttribute(k, a[k]); return e; };
+let S, R, trees = [], road, flow = 90, picked = null, plotId = +new URLSearchParams(location.search).get('p') || 12;
+const plot = () => S.plots.find(p => p.id === plotId);
+const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+
+function layout() {
+  const n = plot().trees, cols = Math.ceil(Math.sqrt(n * 1.6)), rows = Math.ceil(n / cols);
+  trees = Array.from({ length: n }, (_, i) => [FW * (i % cols + .5) / cols, 16 + (FH - 23) * (rows > 1 ? Math.floor(i / cols) / (rows - 1) : .5)]);
+  road = [0, 10, 140, 11]; picked = null;
+}
+const MIX = [[236, 214, 162], [157, 191, 174], [43, 125, 156]];
+function shade(w) {                       // dry sand to lake blue
+  const t = clamp(w / 100, 0, 1) * 2, i = Math.min(1, Math.floor(t)), k = t - i;
+  return `rgb(${MIX[i].map((c, j) => Math.round(c + (MIX[i + 1][j] - c) * k))})`;
+}
+
+/* ---------- ask the server, keeping only the latest request ---------- */
+let busy = false, again = false;
+async function refresh() {
+  draw();
+  if (busy) { again = true; return; }
+  busy = true;
+  try {
+    do {
+      again = false;
+      const r = await api('zone', { plot_id: plotId, trees, road, slope: +$('slope').value, flow, tonnes: +$('tonnes').value });
+      if (r.trees.length === trees.length && r.plot_id === plotId) { R = r; draw(); tell(); }
+    } while (again);
+  } catch (e) { toast(e.message); } finally { busy = false; }
+}
+
+/* ---------- drawing ---------- */
+function draw() {
+  if (R) {
+    const g = $('cells');
+    if (!g.children.length) for (const c of R.cells) g.append(svgEl('rect', { class: 'cell', x: c.x, y: c.y, width: 10.05, height: 10.05 }));
+    R.cells.forEach((c, i) => g.children[i].setAttribute('fill', shade(c.water)));
+  }
+  for (const id of ['road', 'mark']) ['x1', 'y1', 'x2', 'y2'].forEach((k, i) => $(id).setAttribute(k, road[i]));
+  for (const i of [0, 1]) { $('g' + i).setAttribute('cx', clamp(road[2 * i], 4, FW - 4)); $('g' + i).setAttribute('cy', clamp(road[2 * i + 1], 4, FH - 4)); }
+  const a = flow * Math.PI / 180, long = 4 + +$('slope').value * 1.3;
+  $('run').replaceChildren(...(+$('slope').value ? Array.from({ length: 11 }, (_, i) => {
+    const t = (i + .5) / 11, x = road[0] + (road[2] - road[0]) * t, y = road[1] + (road[3] - road[1]) * t;
+    return svgEl('line', { class: 'runoff', x1: x, y1: y, x2: x + Math.cos(a) * long, y2: y + Math.sin(a) * long });
+  }) : []));
+  const box = $('trees');
+  while (box.children.length > trees.length) box.lastChild.remove();
+  while (box.children.length < trees.length) {
+    const g = svgEl('g', { class: 'tree', tabindex: 0, role: 'button' });
+    g.append(svgEl('circle', { class: 'halo', r: 4.6, fill: 'rgb(29 59 54 / .16)' }), svgEl('circle', { class: 'crown', r: 3.7 }), svgEl('text', { y: 1.1 }));
+    const i = box.children.length;
+    g.addEventListener('pointerdown', e => drag(e, g, (x, y) => { trees[i] = [x, y]; }, () => { picked = i; }));
+    g.addEventListener('focus', () => { if (picked !== i) { picked = i; draw(); tell(); } });
+    g.addEventListener('keydown', e => key(e, trees[i], (x, y) => { trees[i] = [x, y]; }, () => remove(i)));
+    box.append(g);
+  }
+  trees.forEach(([x, y], i) => {
+    const g = box.children[i], t = R?.trees[i], state = !t ? ['var(--soft)', ''] : t.treated ? ['var(--moss)', 'reçoit la matière'] : t.needs ? ['var(--ember)', 'a soif'] : ['var(--lake)', 'assez d\'eau'];
+    g.setAttribute('transform', `translate(${x} ${y})`); g.classList.toggle('on', i === picked);
+    g.children[1].style.fill = state[0]; g.children[2].textContent = t?.treated ? t.order : '';
+    g.setAttribute('aria-label', `Arbre ${i + 1}, ${state[1]}`);
+  });
+}
+function tell() {
+  if (!R) return;
+  const n = trees.length, s = k => k > 1 ? 's' : '', fine = n - R.needing;
+  $('title').textContent = !n ? 'Plantez un premier arbre' : !R.needing ? 'Tous les arbres ont assez d\'eau' : `${R.needing} arbre${s(R.needing)} sur ${n} ${R.needing > 1 ? 'ont' : 'a'} soif`;
+  const near = R.trees.filter(t => t.road_m <= 15), far = R.trees.filter(t => t.road_m > 15);
+  const avg = l => num(Math.round(l.reduce((a, t) => a + t.water, 0) / l.length));
+  let text = near.length && far.length ? `Eau estimée : ${avg(near)} sur 100 à moins de 15 m de la route, ${avg(far)} plus loin. ` : '';
+  if (R.needing) text += R.treated ? `${num(R.used)} t suffisent pour ${R.treated} arbre${s(R.treated)}, les plus secs d'abord.` : 'Ajoutez de la matière pour traiter les plus secs.';
+  else if (n) text += 'La matière est plus utile dans un autre champ.';
+  $('text').textContent = text;
+  $('mat').textContent = `${R.material} disponible`;
+  const t = picked === null ? null : R.trees[picked];
+  $('del').disabled = !t;
+  $('picked').textContent = t ? `Arbre à ${num(t.road_m)} m de la route : pluie ${num(R.rain)} + ruissellement ${num(t.runoff)} = ${num(t.water)} sur 100. ${t.needs ? `Moins de ${R.enough} : il a soif.` : `${R.enough} ou plus : assez d'eau.`}` : 'Cliquez sur un arbre pour voir son calcul.';
+}
+
+/* ---------- moving things ---------- */
+function point(e) {
+  const p = new DOMPoint(e.clientX, e.clientY).matrixTransform($('svg').getScreenCTM().inverse());
+  return [clamp(+p.x.toFixed(1), 0, FW), clamp(+p.y.toFixed(1), 0, FH)];
+}
+function drag(e, node, move, down) {
+  if (e.button) return;
+  e.stopPropagation(); node.setPointerCapture(e.pointerId); down?.(); draw(); tell();
+  const from = [e.clientX, e.clientY]; let moved = false;
+  const on = ev => { if (moved ||= Math.hypot(ev.clientX - from[0], ev.clientY - from[1]) > 4) { move(...point(ev)); refresh(); } };
+  const off = () => { node.removeEventListener('pointermove', on); node.removeEventListener('pointerup', off); node.removeEventListener('pointercancel', off); };
+  node.addEventListener('pointermove', on); node.addEventListener('pointerup', off); node.addEventListener('pointercancel', off);
+}
+function key(e, [x, y], move, del) {
+  const d = { ArrowLeft: [-2, 0], ArrowRight: [2, 0], ArrowUp: [0, -2], ArrowDown: [0, 2] }[e.key];
+  if (d) { e.preventDefault(); move(clamp(x + d[0], 0, FW), clamp(y + d[1], 0, FH)); refresh(); }
+  else if (del && (e.key === 'Delete' || e.key === 'Backspace')) { e.preventDefault(); del(); }
+}
+function remove(i) { trees.splice(i, 1); R = R && { ...R, trees: R.trees.filter((_, j) => j !== i) }; picked = null; refresh(); tell(); }
+for (const i of [0, 1]) {
+  const move = (x, y) => { road[2 * i] = x; road[2 * i + 1] = y; };
+  $('g' + i).addEventListener('pointerdown', e => drag(e, $('g' + i), move));
+  $('g' + i).addEventListener('keydown', e => key(e, [road[2 * i], road[2 * i + 1]], move));
+}
+$('svg').addEventListener('click', e => {
+  if (e.target.closest('.tree, .grip')) return;
+  if (trees.length >= 60) return toast('60 arbres au maximum.');
+  trees.push(point(e)); picked = trees.length - 1; refresh();
+});
+$('del').addEventListener('click', () => { if (picked !== null) remove(picked); });
+$('again').addEventListener('click', () => { layout(); refresh(); tell(); });
+
+/* ---------- controls ---------- */
+function labels() { $('tonnes-out').textContent = `${num(+$('tonnes').value)} t`; $('slope-out').textContent = `${$('slope').value} %`; }
+for (const id of ['tonnes', 'slope']) $(id).addEventListener('input', () => { labels(); refresh(); });
+for (const b of $('flow').children) b.addEventListener('click', () => {
+  flow = +b.dataset.d; for (const o of $('flow').children) o.setAttribute('aria-pressed', o === b); refresh();
+});
+function open() {                          // default: enough for half of the trees
+  const dose = plot().soil === 'saline' ? .06 : .18;
+  $('tonnes').max = (plot().trees * dose).toFixed(2); $('tonnes').value = Math.ceil(plot().trees / 2) * dose;
+  labels(); layout(); R = null; refresh();
+}
+$('plot').addEventListener('change', () => { plotId = +$('plot').value; open(); });
+start((state, reset) => {
+  const first = !S; S = state;
+  if (first) for (const p of S.plots) $('plot').add(new Option(`${p.id} ${p.farmer}, ${p.soil_label.toLowerCase()}`, p.id));
+  if (!plot() || reset) plotId = 12;
+  $('plot').value = plotId;
+  if (reset) { $('slope').value = 8; $('flow').children[0].click(); }
+  if (first || reset) open(); else refresh();
+});
+</script>
+</body>
+</html>
