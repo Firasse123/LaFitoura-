@@ -1,0 +1,88 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Risque de sécheresse, DAWRA</title>
+<link rel="icon" href="data:,"><link rel="stylesheet" href="/static/vendor/leaflet.css"><link rel="stylesheet" href="/static/css/app.css">
+</head>
+<body>
+<main class="page">
+  <div class="head">
+    <h1>Quelles parcelles ont le plus soif ?</h1>
+    <p class="lede">Un score de 0 à 100 par parcelle. À partir de 75, elle passe en rouge. Cliquez sur une parcelle pour voir son calcul.</p>
+  </div>
+  <div class="bench">
+    <div class="map-card"><div class="map" id="map"></div>
+      <div class="legend"><span style="--c:var(--ember)">Risque 75 ou plus</span><span style="--c:var(--amber)">Risque plus faible</span></div></div>
+    <section class="panel" aria-live="polite">
+      <h2 id="name">&nbsp;</h2><p class="note" id="place">&nbsp;</p>
+      <div class="score"><b id="score">0</b><div><h3 id="level">&nbsp;</h3><p class="note">sur 100</p></div></div>
+      <div class="stack" aria-hidden="true"><i id="s-heat" style="background:var(--ember)"></i><i id="s-rain" style="background:var(--lake)"></i><i id="s-soil" style="background:#a97a45"></i></div>
+      <ul class="parts">
+        <li style="--c:var(--ember)"><span>Chaleur<small id="d-heat"></small></span><b id="v-heat"></b></li>
+        <li style="--c:var(--lake)"><span>Manque de pluie<small id="d-rain"></small></span><b id="v-rain"></b></li>
+        <li style="--c:#a97a45"><span>Fragilité du sol<small id="d-soil"></small></span><b id="v-soil"></b></li>
+      </ul>
+      <p class="total"><span>Risque total</span><span id="sum"></span></p>
+      <div class="tools" style="margin:1rem 0 0"><a class="primary" id="why" href="/graphe">Pourquoi ce choix ?</a><button class="ghost" id="drought" aria-pressed="false">Simuler une sécheresse</button></div>
+    </section>
+  </div>
+
+  <section class="section">
+    <h2>Les 30 parcelles, de la plus menacée à la moins menacée</h2>
+    <p class="lede" id="summary">&nbsp;</p>
+    <div class="panel"><div class="ranks" id="ranks" role="group" aria-label="Classement des parcelles"></div></div>
+  </section>
+
+  <section class="section">
+    <h2>Comment le score est calculé</h2>
+    <p class="lede">Trois notes de 0 à 100, additionnées selon leur poids. Ces poids sont nos hypothèses : un agronome doit les valider.</p>
+    <div class="cols3">
+      <div class="panel weight" style="--c:var(--ember)"><b>40 %</b><h3>Chaleur</h3><p>Plus il fait chaud, plus l'arbre et le sol perdent d'eau.</p></div>
+      <div class="panel weight" style="--c:var(--lake)"><b>35 %</b><h3>Manque de pluie</h3><p>L'écart entre la pluie attendue et la pluie reçue.</p></div>
+      <div class="panel weight" style="--c:#8f6231"><b>25 %</b><h3>Fragilité du sol</h3><p>Sableux 90, salin 75, limoneux 30. Le sable garde mal l'eau.</p></div>
+    </div>
+  </section>
+</main>
+<script src="/static/vendor/leaflet.js"></script>
+<script type="module">
+import { $, num, one, el, count, riskColor, start, droughtButton, setDrought } from '/static/js/common.js';
+import { createMap } from '/static/js/map.js';
+let S, id = +new URLSearchParams(location.search).get('p') || 12;
+const map = createMap($('map'), { mode: 'risk', onPick: i => { id = i; detail(); } });
+function detail() {
+  const p = S.plots.find(x => x.id === id) || S.plots[11];
+  $('name').textContent = `Parcelle ${p.id}, ${p.farmer}`;
+  $('place').textContent = `${p.soil_label}, ${num(p.hectares)} ha, ${p.trees} arbres à traiter, à ${num(p.km)} km du dépôt`;
+  $('score').textContent = num(p.risk); $('score').style.setProperty('--c', riskColor(p));
+  $('level').textContent = p.risk >= 75 ? 'Risque élevé' : 'Risque plus faible';
+  for (const [key, w, v] of [['heat', .4, p.heat], ['rain', .35, p.rain_deficit], ['soil', .25, p.soil_vulnerability]]) {
+    $('s-' + key).style.width = w * v + '%';
+    $('v-' + key).textContent = num(w * v);
+    $('d-' + key).textContent = `note ${num(v)} × ${w * 100} %`;
+  }
+  $('sum').textContent = `${num(p.risk)} sur 100`;
+  $('why').href = `/graphe?a=${p.id}`;
+  map.update(S, [p.id]);
+  for (const b of $('ranks').children) b.setAttribute('aria-pressed', +b.dataset.id === p.id);
+}
+const paint = start((state, reset) => {
+  S = state; if (reset) id = 12;
+  setDrought($('drought'), S);
+  const high = S.plots.filter(p => p.risk >= 75).length;
+  $('summary').textContent = `${high} parcelles sur ${S.plots.length} ont un risque de 75 ou plus${S.settings.drought ? ' pendant la sécheresse simulée' : ''}.`;
+  const sorted = [...S.plots].sort((a, b) => b.risk - a.risk), box = $('ranks');
+  if (!box.children.length) sorted.forEach(() => box.append(el('button', { type: 'button' }, el('em', { style: { 'font-style': 'normal' } }), el('i', { style: { height: '0' } }), el('span'))));
+  sorted.forEach((p, i) => {
+    const b = box.children[i], [v, bar, n] = b.children;
+    b.dataset.id = p.id; b.title = `Parcelle ${p.id}, ${p.farmer}`; b.setAttribute('aria-label', `Parcelle ${p.id}, ${p.farmer}, risque ${num(p.risk)}`);
+    b.onclick = () => { id = p.id; detail(); };
+    v.textContent = Math.round(p.risk); v.style.color = 'var(--ink)'; n.textContent = p.id; bar.style.setProperty('--c', riskColor(p));
+    requestAnimationFrame(() => { bar.style.height = p.risk * .75 + '%'; });
+  });
+  detail();
+});
+droughtButton($('drought'), s => paint(s));
+</script>
+</body>
+</html>

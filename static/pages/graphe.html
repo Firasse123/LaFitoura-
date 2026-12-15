@@ -1,0 +1,99 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Graphe de connaissances, DAWRA</title>
+<link rel="icon" href="data:,"><link rel="stylesheet" href="/static/css/app.css">
+</head>
+<body>
+<main class="page">
+  <div class="head" style="margin-bottom:1rem;align-items:center">
+    <h1>Chaque décision a son chemin.</h1>
+    <section class="panel answer" id="answer" aria-live="polite"><h2 id="t"></h2><p id="x"></p></section>
+  </div>
+  <form class="question" id="ask">
+    <span>Pourquoi la parcelle</span><select id="a" aria-label="Première parcelle"></select>
+    <span>et pas la</span><select id="b" aria-label="Deuxième parcelle"></select><span>?</span>
+    <button class="primary" id="go">Expliquer</button>
+    <div class="seg" role="group" aria-label="Langue"><button type="button" data-lang="fr" aria-pressed="true">Français</button><button type="button" data-lang="derja" aria-pressed="false">Derja</button></div>
+  </form>
+  <div class="stage"><div class="graph" id="graph"></div></div>
+  <div class="duel" id="duel" hidden></div>
+
+  <section class="section">
+    <h2>Pourquoi un graphe ?</h2>
+    <p class="lede">Parce qu'il décide vraiment. L'optimiseur lit ses liens avant de calculer.</p>
+    <div class="cols3">
+      <div class="panel"><h3>Il autorise</h3><p>Une matière peut aller sur une parcelle seulement si un lien la relie à son sol. Le paillis de palme convient au sol salin, le compost de fitoura non.</p></div>
+      <div class="panel"><h3>Il bloque</h3><p>Un déchet dangereux ou inconnu est relié à une règle, jamais à une matière. Il ne peut donc atteindre aucune parcelle.</p></div>
+      <div class="panel"><h3>Il explique</h3><p>Le chemin affiché est celui que le calcul a utilisé. Le pourcentage sur un lien est le gain estimé de la matière sur ce sol.</p></div>
+    </div>
+  </section>
+</main>
+<script src="/static/vendor/force-graph.min.js"></script>
+<script type="module">
+import { $, num, el, api, guard, toast, start, riskColor } from '/static/js/common.js';
+import { createGraph, SOIL } from '/static/js/graph.js';
+const q = new URLSearchParams(location.search);
+let S, lang = 'fr', asked = false, first = true;
+function say(title, text, color = 'var(--moss)') {
+  $('t').textContent = title; $('x').textContent = text; $('answer').style.setProperty('--c', color);
+}
+const graph = createGraph($('graph'), { onNode(n, near) {
+  if (n.type === 'plot') return pick(+n.id.split(':')[1]);
+  asked = false; $('duel').hidden = true; graph.light(near);
+  if (n.type === 'study') say(n.label, n.detail, 'var(--ink)');
+  else if (n.type === 'material') {
+    const m = S.materials.find(x => 'material:' + x.id === n.id);
+    say(n.label, `Stock : ${num(m.stock)} t, dont ${num(m.used)} t dans le plan. Le gain est estimé, base : ${n.detail}. À valider par un agronome.`);
+  } else if (n.type === 'waste') {
+    const w = S.wastes.find(x => x.node === n.id);
+    say(n.label, w ? w.message : 'Ce déchet doit être traité avant de rejoindre une parcelle.', w && !w.accepted ? 'var(--ember)' : '#a97a45');
+  } else if (n.type === 'soil') say(n.label, 'Seules les matières reliées à ce sol peuvent aller sur ses parcelles.', SOIL[n.id][2]);
+  else if (n.type === 'rule') say(n.label, 'Cette règle bloque le déchet avant le calcul du plan.', 'var(--ember)');
+  else say(n.label, 'Étape obligatoire entre le déchet brut et la matière utilisable.', 'var(--lake)');
+} });
+window.dawraGraph = graph;
+
+const fact = (k, v) => el('div', {}, el('dt', { textContent: k }), el('dd', { textContent: v }));
+function card(p) {
+  return el('div', { className: 'panel' },
+    el('h3', {}, el('span', { className: 'dot', style: { '--c': riskColor(p) } }), `Parcelle ${p.id}, ${p.farmer}`),
+    el('p', { className: 'note', textContent: `${p.soil_label}. Pour une tonne de ${p.best.label[0].toLowerCase() + p.best.label.slice(1)}, ${p.tonnes ? 'la matière reçue' : 'la meilleure option en stock'} :` }),
+    el('dl', { className: 'facts' }, fact('Risque', num(p.risk)), fact('Olives gagnées', `${num(p.best.benefit_tnd_t)} TND`),
+      fact('Coût', `${num(p.best.cost_tnd_t)} TND`), fact('Reçoit', `${num(p.tonnes)} t`)));
+}
+const ask = guard(async () => {
+  const a = +$('a').value, b = +$('b').value;
+  if (a === b) return toast('Choisissez deux parcelles différentes.');
+  $('go').disabled = true;
+  try {
+    const r = await api('explain', { plot_id: a, compare_plot_id: b, language: lang });
+    asked = true; S = r.state; graph.update(S); graph.light(r.path, r.compare_path);
+    const get = r.facts.plots[0].tonnes > 0;
+    say(`La parcelle ${a} ${get ? `reçoit ${num(r.facts.plots[0].tonnes)} t` : 'ne reçoit rien pour l\'instant'}`, r.text, get ? 'var(--moss)' : 'var(--amber)');
+    $('duel').replaceChildren(...r.facts.plots.map(card)); $('duel').hidden = false;
+  } finally { $('go').disabled = false; }
+});
+function pick(id) { if (+$('b').value === id) $('b').value = $('a').value; $('a').value = id; ask(); }
+$('ask').addEventListener('submit', e => { e.preventDefault(); ask(); });
+for (const b of document.querySelectorAll('[data-lang]')) b.addEventListener('click', () => {
+  lang = b.dataset.lang;
+  for (const o of document.querySelectorAll('[data-lang]')) o.setAttribute('aria-pressed', o === b);
+  if (asked) ask();
+});
+start((state, reset) => {
+  S = state;
+  if (!$('a').options.length) for (const id of ['a', 'b']) for (const p of S.plots) $(id).add(new Option(`${p.id} ${p.farmer}`, p.id));
+  if (first || reset) {
+    $('a').value = 12; $('b').value = 7; asked = false; $('duel').hidden = true; graph.light();
+    say('Sans lien, rien ne part', 'Le graphe relie un déchet à une parcelle. Posez la question et le chemin s\'allume, ou cliquez sur une carte pour la lire.');
+  }
+  graph.update(S);
+  const want = +q.get('a');
+  if (first && S.plots.some(p => p.id === want)) pick(want);
+  first = false;
+});
+</script>
+</body>
+</html>

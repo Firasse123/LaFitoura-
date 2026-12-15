@@ -1,0 +1,101 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Plan d'envoi, DAWRA</title>
+<link rel="icon" href="data:,"><link rel="stylesheet" href="/static/vendor/leaflet.css"><link rel="stylesheet" href="/static/css/app.css">
+</head>
+<body>
+<main class="page">
+  <div class="head">
+    <h1>Qui reçoit quoi, avec un stock limité ?</h1>
+    <p class="lede">Changez le budget, le stock ou le climat. Le plan se recalcule pour sauver le plus d'olives possible.</p>
+  </div>
+  <div class="panel controls">
+    <div><label for="budget">Budget <output id="budget-out"></output></label><input type="range" id="budget" min="0" max="6000" step="100"></div>
+    <div><label for="stock">Compost de fitoura <output id="stock-out"></output></label><input type="range" id="stock" min="0" max="60" step="1"></div>
+    <button class="ghost" id="drought" aria-pressed="false">Simuler une sécheresse</button>
+  </div>
+  <div class="bench">
+    <div class="map-card"><div class="map" id="map"></div>
+      <div class="legend"><span style="--c:var(--moss)">Couverte</span><span style="--c:var(--amber);--r:3px">En partie</span><span style="--c:var(--ember)">Risque 75 ou plus</span><span style="--c:var(--amber)">Plus faible</span></div></div>
+    <section class="panel">
+      <h2>Olives en plus</h2><p class="note">Estimation sur <span id="harvests">3</span> récoltes, même stock et même budget</p>
+      <div class="versus">
+        <div><p><span>Plan DAWRA</span><span><b id="kg-opt" style="color:var(--moss-deep)">0</b> kg</span></p><div class="track"><i id="bar-opt"></i></div></div>
+        <div><p><span>Premier arrivé, premier servi</span><span><b id="kg-first">0</b> kg</span></p><div class="track"><i id="bar-first" style="--c:#8fa19c"></i></div></div>
+      </div>
+      <p id="gap" style="font-weight:600"></p>
+      <p class="note" id="covered" style="margin-top:.4rem"></p>
+      <p id="change" aria-live="polite" style="margin-top:.8rem;font-weight:600;color:var(--ember)"></p>
+    </section>
+  </div>
+
+  <section class="section">
+    <h2>Les limites que le plan respecte</h2>
+    <p class="lede">L'optimiseur cherche le meilleur gain net, sans jamais dépasser ces limites.</p>
+    <div class="two">
+      <div class="panel"><h3>Stock utilisé</h3><ul class="limits" id="stocks" style="margin-top:.6rem"></ul></div>
+      <div class="panel"><h3>Argent et équité</h3><ul class="limits" id="limits" style="margin-top:.6rem"></ul>
+        <p class="note" style="margin-top:.6rem">Le plan ne traite jamais plus d'arbres qu'une parcelle n'en a besoin.</p></div>
+    </div>
+  </section>
+
+  <section class="section">
+    <h2 id="list-title">Les livraisons</h2>
+    <p class="lede">Classées par risque. Le lien ouvre l'explication dans le graphe.</p>
+    <div class="panel table-wrap"><table><thead><tr><th>Parcelle</th><th>Sol</th><th class="n">Risque</th><th>Matière</th><th class="n">Tonnes</th><th class="n">Arbres couverts</th><th></th></tr></thead><tbody id="rows"></tbody></table></div>
+  </section>
+</main>
+<script src="/static/vendor/leaflet.js"></script>
+<script type="module">
+import { $, num, el, api, guard, count, start, droughtButton, setDrought, C, riskColor } from '/static/js/common.js';
+import { createMap } from '/static/js/map.js';
+let S;
+const map = createMap($('map'), { mode: 'plan', onPick: id => { location.href = `/graphe?a=${id}`; } });
+const served = () => new Set(S.plots.filter(p => p.tonnes > 0).map(p => p.id));
+function labels() { $('budget-out').textContent = `${num(+$('budget').value)} TND`; $('stock-out').textContent = `${num(+$('stock').value)} t`; }
+function limit(box, i, name, value, share, color) {
+  if (!box.children[i]) box.append(el('li', {}, el('p', {}, el('span'), el('b')), el('div', { className: 'track' }, el('i'))));
+  const li = box.children[i], bar = li.querySelector('i');
+  li.querySelector('span').textContent = name; li.querySelector('b').textContent = value;
+  bar.style.setProperty('--c', color); requestAnimationFrame(() => { bar.style.width = Math.min(100, share * 100) + '%'; });
+}
+const paint = start((state, reset) => {
+  S = state; const o = S.optimised, f = S.first_come, max = Math.max(o.kg, f.kg, 1);
+  if (reset) $('change').textContent = '';
+  $('budget').value = S.settings.budget; $('stock').value = S.settings.fitoura_stock; labels(); setDrought($('drought'), S);
+  map.update(S);
+  $('harvests').textContent = S.harvests; count($('kg-opt'), o.kg); count($('kg-first'), f.kg);
+  requestAnimationFrame(() => { $('bar-opt').style.width = o.kg / max * 100 + '%'; $('bar-first').style.width = f.kg / max * 100 + '%'; });
+  const d = o.kg - f.kg;
+  $('gap').textContent = !o.kg ? 'Sans stock ou sans budget, aucune livraison n\'est possible.'
+    : f.kg ? `${num(Math.abs(d))} kg de ${d >= 0 ? 'plus' : 'moins'}, soit ${d >= 0 ? '+' : '−'}${num(Math.abs(Math.round(100 * d / f.kg)))} %.` : '';
+  $('covered').textContent = `Parcelles entièrement couvertes : ${o.plots_full} avec DAWRA, ${f.plots_full} sinon. DAWRA vise les olives gagnées, pas le nombre de parcelles.`;
+  S.materials.forEach((m, i) => limit($('stocks'), i, m.label, `${num(m.used)} t sur ${num(m.stock)} t`, m.stock ? m.used / m.stock : 0, C.moss));
+  limit($('limits'), 0, 'Budget dépensé', `${num(o.cost)} sur ${num(S.settings.budget)} TND`, S.settings.budget ? o.cost / S.settings.budget : 0, C.lake);
+  limit($('limits'), 1, 'Part des fermes de 3 ha ou moins, minimum 35 %', `${o.small_share} %`, o.small_share / 100, C.amber);
+  const list = S.plots.filter(p => p.tonnes > 0).sort((a, b) => b.risk - a.risk);
+  $('list-title').textContent = list.length ? `Les ${list.length} parcelles servies` : 'Aucune parcelle servie';
+  $('rows').replaceChildren(...list.map(p => el('tr', {},
+    el('td', {}, el('span', { className: 'dot', style: { '--c': p.status === 'covered' ? C.moss : C.amber } }), el('b', { textContent: `${p.id} ${p.farmer}` })),
+    el('td', { textContent: p.soil_label.replace('Sol ', '') }), el('td', { className: 'n', textContent: num(p.risk), style: { color: p.risk >= 75 ? C.ember : C.ink, 'font-weight': 650 } }),
+    el('td', { textContent: p.received.map(r => r.label).join(' et ') }), el('td', { className: 'n', textContent: num(p.tonnes) }),
+    el('td', { className: 'n', textContent: `${p.trees_covered} sur ${p.trees}` }), el('td', { className: 'n' }, el('a', { href: `/graphe?a=${p.id}`, textContent: 'Pourquoi ?' })))));
+});
+function changed(before, title) {
+  const after = served(), a = [...after].filter(i => !before.has(i)).length, b = [...before].filter(i => !after.has(i)).length;
+  $('change').textContent = a || b ? `${title} : ${a} parcelle${a > 1 ? 's' : ''} en plus, ${b} en moins.` : `${title} : les mêmes parcelles sont servies.`;
+}
+let timer;
+for (const id of ['budget', 'stock']) $(id).addEventListener('input', () => {
+  labels(); clearTimeout(timer);
+  timer = setTimeout(guard(async () => {
+    const state = await api('settings', { budget: +$('budget').value, fitoura_stock: +$('stock').value }), before = served();
+    paint(state); changed(before, 'Plan recalculé');
+  }), 200);
+});
+droughtButton($('drought'), s => { const before = served(), on = s.settings.drought; paint(s); changed(before, on ? 'Sécheresse' : 'Fin de la sécheresse'); });
+</script>
+</body>
+</html>

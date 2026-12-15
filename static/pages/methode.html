@@ -1,0 +1,47 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Méthode et limites, DAWRA</title>
+<link rel="icon" href="data:,"><link rel="stylesheet" href="/static/css/app.css">
+</head>
+<body>
+<main class="page">
+  <div class="head">
+    <h1>Ce que nous calculons, et ce que nous ne savons pas.</h1>
+    <p class="lede">DAWRA est un prototype. Une étude est réelle, le reste est simulé. Voici toutes les formules.</p>
+  </div>
+  <div class="two prose">
+    <section class="panel"><h2>Ce qui est réel</h2>
+      <p style="margin-top:.6rem">Rajhi et al., 2023, Journal of Arid Environments 218, 105058. Une oliveraie pluviale près de Zarzis, avec 180 kg de compost d'olive et d'algues par arbre.</p>
+      <ul><li>Deux ans après, les olives étaient environ 40 % plus lourdes.</li><li>Les rameaux étaient environ 15 % plus longs.</li><li>L'humidité différait en profondeur, pas nettement en surface.</li></ul></section>
+    <section class="panel" style="--c:var(--amber)"><h2>Ce qui est simulé</h2>
+      <p style="margin-top:.6rem">Nous avons inventé ces valeurs pour montrer la méthode.</p>
+      <ul><li>Les 30 parcelles et leurs agriculteurs.</li><li>La chaleur, le manque de pluie, les stocks, les prix et les coûts.</li><li>Le gain de toutes les matières sauf le compost de Zarzis, dont la valeur s'inspire de l'étude.</li></ul></section>
+  </div>
+
+  <section class="section prose"><h2>1. Le risque</h2>
+    <div class="formula">risque = 0,40 × chaleur + 0,35 × manque de pluie + 0,25 × fragilité du sol</div>
+    <p>Les poids sont nos hypothèses, pas des valeurs publiées. Le score compare des parcelles entre elles ; il ne prédit pas la météo.</p></section>
+  <section class="section prose"><h2>2. Le gain d'une tonne</h2>
+    <div class="formula">olives gagnées = récolte par arbre × gain de la matière × risque ÷ 100 × 3 récoltes ÷ dose par arbre</div>
+    <div class="formula">gain net = olives gagnées × prix − (matière + transport + épandage)</div>
+    <p>Une parcelle peu menacée gagne peu. Si la tonne coûte plus qu'elle ne rapporte, la parcelle ne reçoit rien.</p></section>
+  <section class="section prose"><h2>3. Le partage</h2>
+    <p>Un programme linéaire cherche le plus grand gain net total. Il respecte le stock, le budget, le nombre d'arbres et une part d'au moins 35 % pour les fermes de 3 ha ou moins.</p>
+    <p>Pour comparer, nous servons aussi les parcelles dans l'ordre des demandes, avec le même stock et le même budget. Cet ordre simulé est un tirage typique : son résultat est la médiane de 2 000 ordres au hasard.</p></section>
+  <section class="section prose"><h2>4. Le rôle de l'IA</h2>
+    <p>Elle peut proposer la famille d'un déchet inconnu et rédiger une explication. Elle ne décide jamais qu'un déchet est sûr. Si elle écrit un nombre absent de nos données, sa réponse est remplacée par une phrase fixe.</p></section>
+  <section class="section prose"><h2>Avant un usage réel</h2>
+    <div class="cols3" style="margin-top:1rem">
+      <div class="panel"><h3>Valider</h3><p>Un agronome doit revoir les poids, les doses et les gains.</p></div>
+      <div class="panel"><h3>Mesurer</h3><p>Remplacer les valeurs simulées par des relevés de terrain et des données météo.</p></div>
+      <div class="panel"><h3>Essayer</h3><p>Tester chaque matière sur quelques parcelles, avec des parcelles témoins.</p></div>
+    </div></section>
+</main>
+<script type="module">
+import { start } from '/static/js/common.js';
+start(() => {});
+</script>
+</body>
+</html>

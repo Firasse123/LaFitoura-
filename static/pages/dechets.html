@@ -1,0 +1,87 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Donner un déchet, DAWRA</title>
+<link rel="icon" href="data:,"><link rel="stylesheet" href="/static/css/app.css">
+</head>
+<body>
+<main class="page">
+  <div class="give">
+    <form id="form">
+      <h1>Donnez-nous vos déchets.</h1>
+      <label for="name">Quel déchet avez-vous ?</label>
+      <input id="name" maxlength="60" required autocomplete="off" placeholder="Marc de café">
+      <div class="line">
+        <div><label for="tonnes">Combien de tonnes ?</label><input id="tonnes" type="number" min="0.1" max="100" step="0.1" value="4" required></div>
+        <button class="primary" id="send">Vérifier</button>
+      </div>
+      <div class="chips" id="chips" role="group" aria-label="Exemples"></div>
+    </form>
+    <section class="panel verdict" id="verdict" aria-live="polite"><h2 id="v-title">Utile ou dangereux ?</h2><p id="v-text">Écrivez un déchet, ou choisissez un exemple. Des règles fixes décident. L'IA peut seulement proposer une famille.</p><div class="mass" id="v-mass" hidden></div></section>
+  </div>
+
+  <section class="section">
+    <h2>Son chemin dans le graphe</h2>
+    <p class="lede">Un déchet accepté rejoint un traitement, puis une matière. Un déchet bloqué s'arrête net devant une règle.</p>
+    <div class="stage"><div class="graph" id="graph"></div></div>
+  </section>
+
+  <section class="section">
+    <h2>Comment nous décidons</h2>
+    <ol class="steps">
+      <li><h3>Le danger d'abord</h3><p>Margine brute, sel, huile, plastique : si un mot dangereux apparaît, le déchet est bloqué.</p></li>
+      <li><h3>Les déchets connus</h3><p>Grignons, coques, palmes, fumier, végétaux : chacun a son traitement.</p></li>
+      <li><h3>L'IA propose une famille</h3><p>Seulement si le nom est inconnu. Les règles gardent le dernier mot.</p></li>
+      <li><h3>Le doute bloque</h3><p>Toujours inconnu ? Analyse en laboratoire requise, et 0 tonne envoyée.</p></li>
+    </ol>
+  </section>
+
+  <section class="section" id="history" hidden>
+    <h2>Déchets déjà vérifiés</h2>
+    <div class="panel"><ul class="log" id="log"></ul></div>
+  </section>
+</main>
+<script src="/static/vendor/force-graph.min.js"></script>
+<script type="module">
+import { $, num, el, api, guard, start } from '/static/js/common.js';
+import { createGraph } from '/static/js/graph.js';
+const WELCOME = ['Utile ou dangereux ?', 'Écrivez un déchet, ou choisissez un exemple. Des règles fixes décident. L\'IA peut seulement proposer une famille.'];
+const graph = createGraph($('graph'), { onNode(n, near) { graph.light(near); } });
+window.dawraGraph = graph;
+function verdict(w) {
+  const box = $('verdict'), mass = $('v-mass');
+  box.style.setProperty('--c', w ? w.accepted ? 'var(--moss-deep)' : 'var(--ember)' : ''); box.style.setProperty('--bg', w ? w.accepted ? '#e9f2e6' : '#fbe9e4' : '');
+  $('v-title').textContent = w ? w.accepted ? `Accepté : ${w.name}` : `Bloqué : ${w.name}` : WELCOME[0];
+  $('v-title').style.overflowWrap = 'anywhere';
+  $('v-text').textContent = w ? w.message : WELCOME[1];
+  mass.hidden = !w?.accepted;
+  if (w?.accepted) {
+    mass.replaceChildren(el('span', { textContent: w.months ? `${num(w.tonnes)} t brutes` : `${num(w.tonnes)} t prêtes` }));
+    mass.insertAdjacentHTML('beforeend', '<svg viewBox="0 0 48 20" aria-label="donnent"><path d="M2 10h40m-9-8 10 8-10 8" fill="none" stroke="currentColor" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"/></svg>');
+    mass.append(el('span', { textContent: w.months ? `${num(w.output_tonnes)} t utiles` : 'dans le stock' }));
+  }
+}
+const paint = start((S, reset) => {
+  graph.update(S);
+  $('history').hidden = !S.wastes.length;
+  $('log').replaceChildren(...[...S.wastes].reverse().map(w => el('li', {},
+    el('span', { className: 'dot', style: { '--c': w.accepted ? 'var(--moss)' : 'var(--ember)' } }), el('b', { textContent: w.name }),
+    el('span', { textContent: w.accepted ? 'Accepté' : 'Bloqué' }), el('span', { textContent: w.accepted ? `${num(w.output_tonnes)} t utiles` : '0 t' }))));
+  const last = S.wastes.at(-1);
+  verdict(last); graph.light(last?.path ?? []);
+  if (reset) { $('name').value = ''; $('tonnes').value = 4; }
+});
+const send = guard(async (name, ready) => {
+  $('send').disabled = true;
+  try {
+    const body = { name, tonnes: +$('tonnes').value }; if (ready) body.ready = ready;
+    paint((await api('waste', body)).state); $('name').value = '';
+  } finally { $('send').disabled = false; }
+});
+$('form').addEventListener('submit', e => { e.preventDefault(); send($('name').value); });
+for (const [name, ready] of [['Marc de café'], ['Coques d\'amande'], ['Margine'], ['Algues'], ['Huile de moteur'], ['Compost de Zarzis', 'zarzis']])
+  $('chips').append(el('button', { type: 'button', className: 'ghost', textContent: ready ? `${name} déjà prêt` : name, onclick: () => { if ($('tonnes').reportValidity()) send(name, ready); } }));
+</script>
+</body>
+</html>

@@ -1,0 +1,91 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>DAWRA, protéger les bons oliviers</title>
+<link rel="icon" href="data:,"><link rel="stylesheet" href="/static/css/app.css">
+</head>
+<body>
+<main class="page">
+  <section class="hero">
+    <div>
+      <h1>Nos déchets protègent les oliviers qui ont soif.</h1>
+      <p class="lede">On ne peut pas protéger tous les oliviers. DAWRA repère les parcelles les plus menacées par la sécheresse, transforme les déchets locaux en protection du sol, et les envoie là où ils sont le plus utiles.</p>
+      <div class="go"><a class="primary" href="/risque">Voir les parcelles menacées</a><a class="ghost" style="padding:.7rem 1.3rem" href="/dechets">Donner un déchet</a></div>
+    </div>
+    <div class="scene" id="scene">
+      <button type="button" id="flip">Voir sans protection</button>
+      <p id="scene-text">Le compost peut aider le sol à garder l'eau en profondeur. Illustration.</p>
+    </div>
+  </section>
+
+  <section class="features" aria-label="Les quatre outils">
+    <a class="feature" href="/risque">
+      <svg viewBox="0 0 280 136" style="--bg:#f6e3d8" aria-hidden="true">
+        <g fill="#b5402f"><rect x="48" y="34" width="26" height="78" rx="6"/><rect x="82" y="46" width="26" height="66" rx="6"/></g>
+        <g fill="#dd9630"><rect x="116" y="62" width="26" height="50" rx="6"/><rect x="150" y="72" width="26" height="40" rx="6"/><rect x="184" y="84" width="26" height="28" rx="6"/><rect x="218" y="92" width="26" height="20" rx="6"/></g>
+        <path d="M36 58H256" stroke="#1d3b36" stroke-width="2" stroke-dasharray="6 5"/>
+      </svg>
+      <div><h2>Risque</h2><p>Chaque parcelle reçoit un score de sécheresse de 0 à 100, avec le détail du calcul.</p><strong id="f-risk">&nbsp;</strong></div>
+    </a>
+    <a class="feature" href="/graphe">
+      <svg viewBox="0 0 280 136" style="--bg:#e4eee2" aria-hidden="true">
+        <g fill="none" stroke="#3f7a4a" stroke-width="5"><path d="M78 38C110 38 104 68 128 68"/><path d="M78 98C110 98 104 68 128 68"/><path d="M162 68C190 68 184 38 208 38"/></g>
+        <path d="M162 68C190 68 184 98 208 98" fill="none" stroke="#1d3b36" stroke-opacity=".25" stroke-width="3"/>
+        <g fill="#fff" stroke="#3f7a4a" stroke-width="2"><rect x="30" y="24" width="50" height="28" rx="8"/><rect x="30" y="84" width="50" height="28" rx="8"/><rect x="118" y="54" width="50" height="28" rx="8"/><rect x="204" y="24" width="50" height="28" rx="8"/></g>
+        <rect x="204" y="84" width="50" height="28" rx="8" fill="#fff" stroke="#1d3b36" stroke-opacity=".25" stroke-width="2"/>
+      </svg>
+      <div><h2>Graphe</h2><p>Un chemin relie chaque déchet à une parcelle. Il explique chaque décision.</p><strong>Pas de lien entre une matière et un sol, pas d'envoi.</strong></div>
+    </a>
+    <a class="feature" href="/plan">
+      <svg viewBox="0 0 280 136" style="--bg:#dfebef" aria-hidden="true">
+        <g fill="none" stroke="#2b7d9c" stroke-width="4"><path d="M140 70Q90 30 50 46"/><path d="M140 70Q110 106 66 102"/><path d="M140 70Q180 24 226 40" stroke-width="7"/><path d="M140 70Q190 112 232 94"/></g>
+        <g fill="#3f7a4a" stroke="#fff" stroke-width="3"><circle cx="50" cy="46" r="11"/><circle cx="66" cy="102" r="11"/><circle cx="226" cy="40" r="14"/><circle cx="232" cy="94" r="11"/></g>
+        <rect x="112" y="57" width="56" height="26" rx="13" fill="#1d3b36"/>
+      </svg>
+      <div><h2>Plan</h2><p>Le meilleur partage possible du stock et du budget, comparé au premier arrivé, premier servi.</p><strong id="f-plan">&nbsp;</strong></div>
+    </a>
+    <a class="feature" href="/dechets">
+      <svg viewBox="0 0 280 136" style="--bg:#f8ecca" aria-hidden="true">
+        <path d="M62 50c14-10 34-6 40 6s0 34-16 38-34-4-36-18 2-18 12-26Z" fill="#a97a45"/><g fill="#6d4a25"><circle cx="72" cy="66" r="4"/><circle cx="88" cy="62" r="3"/><circle cx="84" cy="82" r="5"/></g>
+        <path d="M122 68h30m-9-9 10 9-10 9" fill="none" stroke="#1d3b36" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>
+        <path d="M172 86q8-46 58-44q0 46-58 44Zm0 0 34-26" fill="#86bd5f" stroke="#3f7a4a" stroke-width="3"/>
+      </svg>
+      <div><h2>Déchets</h2><p>Nommez n'importe quel déchet. Les règles l'acceptent, le font traiter ou le bloquent.</p><strong>Un déchet inconnu est toujours bloqué.</strong></div>
+    </a>
+  </section>
+
+  <section class="section">
+    <h2>Du déchet à l'olivier</h2>
+    <ol class="steps">
+      <li><h3>Mesurer le risque</h3><p>Chaleur, manque de pluie et type de sol donnent un score par parcelle.</p></li>
+      <li><h3>Relier les matières</h3><p>Le graphe dit quel déchet devient quelle matière, et pour quel sol.</p></li>
+      <li><h3>Choisir les parcelles</h3><p>L'optimiseur partage le stock et le budget. Les petites fermes ont leur part.</p></li>
+      <li><h3>Expliquer</h3><p>Chaque réponse montre son chemin, en français ou en derja.</p></li>
+    </ol>
+  </section>
+
+  <section class="section study">
+    <dl><div><dt>+40 %</dt><dd>olives plus lourdes, environ</dd></div><div><dt>+15 %</dt><dd>rameaux plus longs, environ</dd></div></dl>
+    <div><h2>L'idée a été testée près de Zarzis</h2>
+      <p style="margin:.6rem 0">Deux ans après un apport de 180 kg de compost par arbre, fait de déchets d'olive et d'algues, dans une oliveraie pluviale. C'est un résultat prometteur sur le poids des olives, pas sur la récolte totale.</p>
+      <p class="note">Rajhi et al., 2023, Journal of Arid Environments 218, 105058. <a href="/methode">Ce que nous pouvons affirmer</a></p></div>
+  </section>
+</main>
+<script type="module">
+import { $, num, start } from '/static/js/common.js';
+import { drawScene } from '/static/js/scene.js';
+drawScene($('scene'));
+$('flip').addEventListener('click', () => {
+  const dry = $('scene').classList.toggle('dry');
+  $('flip').textContent = dry ? 'Voir avec protection' : 'Voir sans protection';
+  $('scene-text').textContent = dry ? 'Sans protection, le sol se fissure et l\'arbre perd ses feuilles. Illustration.' : 'Le compost peut aider le sol à garder l\'eau en profondeur. Illustration.';
+});
+start(S => {
+  $('f-risk').textContent = `${S.plots.filter(p => p.risk >= 75).length} parcelles sur ${S.plots.length} ont un risque de 75 ou plus.`;
+  const d = S.optimised.kg - S.first_come.kg;
+  $('f-plan').textContent = `${num(Math.abs(d))} kg d'olives en ${d >= 0 ? 'plus' : 'moins'}, estimation sur ${S.harvests} récoltes.`;
+});
+</script>
+</body>
+</html>
