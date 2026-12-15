@@ -75,7 +75,7 @@ export function start(render) {
     el('a', { className: 'brand', href: '/', textContent: 'DAWRA' }), nav,
     el('div', { className: 'tags' }, tagDry, el('span', { className: 'tag', textContent: 'Données simulées' }), reset))));
   document.body.append(el('footer', { className: 'foot', textContent:
-    'Les lots, les arbres, les sols et le climat sont simulés. Les risques et les gains sont des estimations, à valider par un agronome. Photos : Sentinel-2 cloudless 2016, s2maps.eu, par EOX IT Services GmbH (contient des données Copernicus Sentinel modifiées 2016 et 2017). Elles ne servent pas au calcul.' }));
+    'Les lots, les arbres, les sols et le climat sont simulés. Les risques et les gains sont des estimations, à valider par un agronome. Photos satellites : Sentinel-2 cloudless 2016, s2maps.eu, par EOX IT Services GmbH (contient des données Copernicus Sentinel modifiées 2016 et 2017). Elles ne servent pas au calcul. Photos d\'oliviers : illustrations, crédits dans la page Méthode.' }));
   const load = guard(async () => paint(await api('state'), false));
   addEventListener('pageshow', e => { if (e.persisted) load(); });
   load();

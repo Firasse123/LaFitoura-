@@ -19,7 +19,7 @@
       </div>
       <div class="plot" id="plot" hidden>
       <div class="views"><figure class="sky"><img id="sky" alt=""><i></i><figcaption id="sky-t"></figcaption></figure>
-      <figure class="grove"><img id="grove" alt=""><figcaption><span id="grove-t"></span> <a id="grove-a" target="_blank" rel="noopener"></a>, <a id="grove-l" target="_blank" rel="noopener"></a></figcaption></figure></div>
+      <figure class="grove"><img id="grove" alt=""></figure></div>
       <svg id="svg" viewBox="0 0 160 140" role="group" aria-label="Plan simulé du lot">
         <defs>
           <pattern id="p-sandy" width="9" height="9" patternUnits="userSpaceOnUse"><g fill="#a87b2f" opacity=".45"><circle cx="2" cy="2" r=".55"/><circle cx="6.5" cy="5" r=".45"/><circle cx="3" cy="7.5" r=".5"/></g></pattern>
@@ -105,24 +105,6 @@ function drawAtlas() {
   });
 }
 
-/* ---------- real olive groves, one per lot: illustration only. Author, page, licence ---------- */
-const GROVES = {
-  A: ["Jacopo Marcovaldi", "https://www.flickr.com/photos/8438877@N05/30729706435", "CC BY 2.0", "https://creativecommons.org/licenses/by/2.0/"],
-  B: ["Jacopo Marcovaldi", "https://www.flickr.com/photos/8438877@N05/31531976017", "CC BY 2.0", "https://creativecommons.org/licenses/by/2.0/"],
-  C: ["Lars Plougmann", "https://www.flickr.com/photos/75062596@N00/220185657", "CC BY-SA 2.0", "https://creativecommons.org/licenses/by-sa/2.0/"],
-  D: ["Carlo Raso", "https://www.flickr.com/photos/70125105@N06/30607370267", "Domaine public", "https://creativecommons.org/publicdomain/mark/1.0/"],
-  E: ["Miguel Virkkunen Carvalho", "https://www.flickr.com/photos/46076152@N05/10412172204", "CC BY 2.0", "https://creativecommons.org/licenses/by/2.0/"],
-  F: ["sidibousaid60", "https://www.flickr.com/photos/60094033@N08/6004759030", "CC BY 2.0", "https://creativecommons.org/licenses/by/2.0/"],
-  G: ["lyng883", "https://www.flickr.com/photos/87616709@N00/2145769388", "CC BY 2.0", "https://creativecommons.org/licenses/by/2.0/"],
-  H: ["lyng883", "https://www.flickr.com/photos/87616709@N00/2145788794", "CC BY 2.0", "https://creativecommons.org/licenses/by/2.0/"],
-};
-function drawGrove(id) {
-  const [author, page, licence, text] = GROVES[id];
-  $('grove').src = `/static/oliviers/lot-${id.toLowerCase()}.jpg`; $('grove').alt = 'Oliveraie, photo d\'illustration';
-  $('grove-t').textContent = 'Photo d\'illustration :';
-  $('grove-a').textContent = author; $('grove-a').href = page; $('grove-l').textContent = licence; $('grove-l').href = text;
-}
-
 /* ---------- one lot ---------- */
 function drawFarm() {
   drawAtlas();
@@ -135,7 +117,7 @@ function drawFarm() {
     g.addEventListener('click', e => { if (!e.target.closest('.tree')) plant(e); });
     box.replaceChildren(g);
     $('sky').src = `/static/sat/lot-${open.toLowerCase()}.jpg`; $('sky').alt = `Photo satellite autour du lot ${open}, région de ${l.region_label}`;
-    drawGrove(open);
+    $('grove').src = `/static/oliviers/lot-${open.toLowerCase()}.jpg`; $('grove').alt = 'Oliveraie, photo d\'illustration';   // credits: method page
     $('sky-t').textContent = `${l.region_label}, vue satellite de 3 km`;
   }
   const g = box.firstChild;
