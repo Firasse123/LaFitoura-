@@ -2,7 +2,7 @@
 <html lang="fr">
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Risque par lots, DAWRA</title>
+<title>Risque par lots, LaFitoura</title>
 <link rel="icon" href="data:,"><link rel="stylesheet" href="/static/css/app.css">
 </head>
 <body>
@@ -18,7 +18,8 @@
         <div class="regions" id="regions"></div>
       </div>
       <div class="plot" id="plot" hidden>
-      <figure class="sky"><img id="sky" alt=""><i></i><figcaption id="sky-t"></figcaption></figure>
+      <div class="views"><figure class="sky"><img id="sky" alt=""><i></i><figcaption id="sky-t"></figcaption></figure>
+      <figure class="grove"><img id="grove" alt=""></figure></div>
       <svg id="svg" viewBox="0 0 160 140" role="group" aria-label="Plan simulé du lot">
         <defs>
           <pattern id="p-sandy" width="9" height="9" patternUnits="userSpaceOnUse"><g fill="#a87b2f" opacity=".45"><circle cx="2" cy="2" r=".55"/><circle cx="6.5" cy="5" r=".45"/><circle cx="3" cy="7.5" r=".5"/></g></pattern>
@@ -38,7 +39,7 @@
     <aside class="panel side" id="side" aria-live="polite"></aside>
   </div>
   <div class="knobs">
-    <div class="key"><span><i class="dot" style="--c:var(--ember)"></i>Risque 75 ou plus</span><span><i class="dot" style="--c:var(--amber)"></i>65 à 75</span><span><i class="dot" style="--c:var(--moss)"></i>Moins de 65</span></div>
+    <div class="key"><span><i class="dot" style="--c:var(--ember)"></i>Risque 75 ou plus</span><span><i class="dot" style="--c:var(--amber)"></i>65 à 75</span><span><i class="dot" style="--c:var(--moss)"></i>Moins de 65</span><span id="drawn" hidden>Arbres dessinés</span></div>
     <button class="ghost" id="drought" aria-pressed="false" style="margin-left:auto">Simuler une sécheresse</button>
     <span class="lot-knobs" id="knobs" hidden><label>Pente <input type="range" id="slope" min="0" max="10" step="1"><b id="slope-out"></b></label>
     <div><label id="flow-l" style="margin-right:.5rem">L'eau coule vers</label><div class="seg" id="flow" role="group" aria-labelledby="flow-l"><button type="button" data-d="90">Le bas</button><button type="button" data-d="270">Le haut</button></div></div></span>
@@ -116,7 +117,8 @@ function drawFarm() {
     g.addEventListener('click', e => { if (!e.target.closest('.tree')) plant(e); });
     box.replaceChildren(g);
     $('sky').src = `/static/sat/lot-${open.toLowerCase()}.jpg`; $('sky').alt = `Photo satellite autour du lot ${open}, région de ${l.region_label}`;
-    $('sky-t').textContent = `${l.region_label}, vue réelle de 3 km de large`;
+    $('grove').src = `/static/oliviers/lot-${open.toLowerCase()}.jpg`; $('grove').alt = 'Oliveraie, photo d\'illustration';   // credits: method page
+    $('sky-t').textContent = `${l.region_label}, vue satellite de 3 km`;
   }
   const g = box.firstChild;
   g.children[0].setAttribute('fill', SOIL['soil:' + l.soil][1]); g.children[1].setAttribute('fill', `url(#p-${l.soil})`);
@@ -134,18 +136,35 @@ function drawRoad() {
   $('slope').value = l.slope; $('slope-out').textContent = num(l.slope) + ' %';
   for (const b of $('flow').children) b.setAttribute('aria-pressed', +b.dataset.d === l.flow);
 }
+/* ---------- olive trees seen from above: five drawn crowns, reused for every tree ---------- */
+const CROWNS = 5;
+function crown(n) {
+  let seed = 7 + n * 101; const rnd = () => (seed = seed * 16807 % 2147483647) / 2147483647;
+  const g = svgEl('g', { id: 'crown' + n }), lobes = Array.from({ length: 7 }, (_, i) => [i / 7 * 6.283 + rnd() * .5, 1.7 + rnd() * .7, 1.7 + rnd() * .6]);
+  for (const [a, d, r] of lobes) g.append(svgEl('circle', { cx: (Math.cos(a) * d).toFixed(2), cy: (Math.sin(a) * d).toFixed(2), r: r.toFixed(2), fill: '#3c5230' }));
+  g.append(svgEl('circle', { r: 2.4, fill: '#34482b' }));
+  const tones = ['#4d6a3b', '#5f7d4a', '#78935f', '#94aa7c', '#b3c39c'];
+  for (let i = 0; i < 80; i++) {                         // small silver-green leaves, lighter towards the sun (top left)
+    const [a, d, r] = lobes[i % 7], b = rnd() * 6.283, k = Math.sqrt(rnd()) * r * .95, x = Math.cos(a) * d + Math.cos(b) * k, y = Math.sin(a) * d + Math.sin(b) * k;
+    const light = clamp(Math.floor(2 - (x + y) * .42 + (rnd() - .5) * 2.4), 0, 4);
+    g.append(svgEl('ellipse', { cx: x.toFixed(2), cy: y.toFixed(2), rx: .62, ry: .24, fill: tones[light], transform: `rotate(${Math.round(rnd() * 180)} ${x.toFixed(2)} ${y.toFixed(2)})` }));
+  }
+  return g;
+}
+document.querySelector('#svg defs').append(...Array.from({ length: CROWNS }, (_, n) => crown(n)));
 function drawTrees(l, box) {
   while (box.children.length > l.trees.length) box.lastChild.remove();
   while (box.children.length < l.trees.length) {
-    const i = box.children.length, c = svgEl('circle', { class: 'tree', r: 4.1, role: 'button' });
+    const i = box.children.length, c = svgEl('g', { class: 'tree', role: 'button' });
+    c.append(svgEl('ellipse', { class: 'shade', cx: 2, cy: 2.2, rx: 6, ry: 5.6 }), svgEl('circle', { class: 'ring', r: 7.4 }), svgEl('use', { href: '#crown' + i % CROWNS, transform: 'scale(1.55)' }));
     c.addEventListener('pointerdown', e => { if (open === l.id) drag(e, c, (x, y) => { Object.assign(lot(open).trees[i], { x, y }); drawTrees(lot(open), box); sendTrees(); }, () => { picked = i; drawTrees(lot(open), box); panel(); }); });
     c.addEventListener('focus', () => { if (open === l.id && picked !== i) { picked = i; drawTrees(lot(open), box); panel(); } });
     c.addEventListener('keydown', e => key(e, lot(open)?.trees[i], (x, y) => { Object.assign(lot(open).trees[i], { x, y }); drawTrees(lot(open), box); sendTrees(); }, () => removeTree(i)));
     box.append(c);
   }
   l.trees.forEach((t, i) => {
-    const c = box.children[i]; c.setAttribute('cx', t.x); c.setAttribute('cy', t.y);
-    c.style.fill = t.risk === undefined ? 'var(--soft)' : riskColor(t.risk);
+    const c = box.children[i]; c.setAttribute('transform', `translate(${t.x} ${t.y})`);
+    c.style.setProperty('--c', t.risk === undefined ? 'var(--soft)' : riskColor(t.risk));
     c.classList.toggle('on', open === l.id && picked === i);
     if (open === l.id) c.setAttribute('tabindex', 0); else c.removeAttribute('tabindex');
     c.setAttribute('aria-label', `Arbre ${i + 1} du lot ${l.id}, risque ${num(t.risk ?? 0)}`);
@@ -155,7 +174,7 @@ function drawTrees(l, box) {
 /* ---------- open a lot ---------- */
 function zoom(id) {
   open = id; picked = null;
-  $('land').classList.toggle('zoomed', !!id); $('atlas').hidden = !!id; $('plot').hidden = $('back').hidden = $('knobs').hidden = !id;
+  $('land').classList.toggle('zoomed', !!id); $('atlas').hidden = !!id; $('plot').hidden = $('back').hidden = $('knobs').hidden = $('drawn').hidden = !id;
   drawFarm(); panel();
 }
 function point(e) {

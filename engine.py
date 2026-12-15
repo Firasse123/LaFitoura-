@@ -154,13 +154,11 @@ class Engine:
             g.add_node(f"soil:{key}", type="soil", label=s["label"])
         for key, t in D.TREATMENTS.items():
             g.add_node(f"treatment:{key}", type="treatment", label=t["label"])
-        g.add_node(D.STUDY["id"], type="study", label=D.STUDY["label"], detail=D.STUDY["detail"])
         for key, m in D.MATERIALS.items():
             g.add_node(f"material:{key}", type="material", label=m["label"], detail=m["evidence"],
                        dose=m["dose"])
             for soil, uplift in m["uplift"].items():
                 g.add_edge(f"material:{key}", f"soil:{soil}", rel="CONVIENT_A", uplift=uplift)
-        g.add_edge("material:zarzis_multi_compost", D.STUDY["id"], rel="TESTE_PAR")
         for fam in D.FAMILIES.values():
             if fam["allowed"]:
                 g.add_edge(f"treatment:{fam['treatment']}", f"material:{fam['material']}", rel="PRODUIT")

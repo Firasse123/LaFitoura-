@@ -13,7 +13,7 @@ import llm
 from engine import Engine, match_waste, normalise
 
 STATIC = Path(__file__).with_name("static")
-app = FastAPI(title="DAWRA")
+app = FastAPI(title="LaFitoura")
 engine = Engine()
 lock = Lock()
 

@@ -1,4 +1,4 @@
-"""Simulated data for DAWRA: one user, eight lots in four regions. The lots are not real farms."""
+"""Simulated data for LaFitoura: one user, eight lots in four regions. The lots are not real farms."""
 
 import math
 
@@ -67,7 +67,7 @@ LOT_POS = {i: _place(*at, REGIONS[region]["centre"], 44, 0.64) for i, (region, _
 
 # ---------- materials: uplift is the estimated gain on each soil ----------
 MATERIALS = {
-    "zarzis_multi_compost": {"label": "Compost de Zarzis", "dose": 0.18, "evidence": "étude de Zarzis",
+    "zarzis_multi_compost": {"label": "Compost de Zarzis", "dose": 0.18, "evidence": "hypothèse",
                              "uplift": {"sandy": 0.40, "loamy": 0.08}},
     "composted_fitoura": {"label": "Compost de fitoura", "dose": 0.18, "evidence": "hypothèse",
                           "uplift": {"sandy": 0.25, "limestone": 0.15, "clay": 0.08, "loamy": 0.05}},
@@ -81,12 +81,6 @@ MATERIALS = {
                    "uplift": {"sandy": 0.09, "saline": 0.08, "clay": 0.06, "loamy": 0.04}},
     "palm_mulch": {"label": "Paillis de palme", "dose": 0.06, "evidence": "hypothèse",
                    "uplift": {"saline": 0.12, "sandy": 0.08, "limestone": 0.07}},
-}
-
-STUDY = {
-    "id": "study:zarzis", "label": "Rajhi et al., 2023",
-    "detail": "Oliveraie pluviale près de Zarzis, 180 kg de compost par arbre. "
-              "Deux ans après : olives environ 40 % plus lourdes, rameaux environ 15 % plus longs.",
 }
 
 TREATMENTS = {
@@ -164,7 +158,7 @@ pomme pommes terre banane bananes datte dattes abricot abricots peche peches fig
 grenade grenades pasteque melon raisin raisins carotte carottes oignon oignons
 ble orge avoine amande amandes noix pistache pistaches mouton moutons vache vaches
 cheval chevaux poule poules volaille lapin lapins chevre brebis jardin cuisine maison ferme huilerie
-taille arbre arbres agneau cafeteria marche bois
+taille arbre arbres agneau cafeteria marche bois fibre fibres
 """.split())
 
 # Wastes shown in the complete graph: label, family
