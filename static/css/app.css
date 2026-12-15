@@ -41,7 +41,7 @@ ul, ol { list-style: none; padding: 0; }
 .bar > div { max-width: 78rem; margin: 0 auto; padding: .65rem 1.5rem; display: flex; align-items: center; gap: 1rem; min-height: 3.6rem; }
 .brand { font-weight: 800; font-stretch: 78%; font-size: 1.6rem; line-height: 1; color: var(--moss-deep); text-decoration: none; }
 .bar nav { display: flex; gap: .15rem; margin-left: .6rem; }
-.bar nav a { padding: .4rem .85rem; border-radius: 99px; color: var(--soft); text-decoration: none; font-weight: 600; font-size: .95rem; }
+.bar nav a { white-space: nowrap; padding: .4rem .85rem; border-radius: 99px; color: var(--soft); text-decoration: none; font-weight: 600; font-size: .95rem; }
 .bar nav a:hover { color: var(--ink); background: rgb(29 59 54 / .06); }
 .bar nav a[aria-current] { background: var(--moss-deep); color: #fff; }
 .bar .tags { margin-left: auto; display: flex; gap: .5rem; align-items: center; font-size: var(--small); white-space: nowrap; }
@@ -80,25 +80,11 @@ input[type=range] { width: 100%; accent-color: var(--moss-deep); display: block;
 .cols3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 1.2rem; }
 .cols4 { display: grid; grid-template-columns: repeat(4, 1fr); gap: 1.2rem; }
 
-/* ---------- map ---------- */
-.map-card { position: relative; isolation: isolate; border-radius: 22px; overflow: hidden; border: 1.5px solid var(--line); min-height: 26rem; background: #e4eadf; }
-.map-card .map { position: absolute; inset: 0; background: #e4eadf; font: inherit; }
-.leaflet-tile-pane { filter: grayscale(.85) sepia(.22) brightness(1.05) contrast(.9); transition: filter 1s; }
-.is-dry .leaflet-tile-pane { filter: grayscale(.8) sepia(.7) brightness(1.02) contrast(.92); }
-.leaflet-interactive { transition: fill .6s, stroke .6s; }
-.leaflet-container .leaflet-tooltip { font: 500 14px/1.4 "Bricolage Grotesque", sans-serif; color: var(--ink); border-radius: 10px; border: 0; padding: .5rem .75rem; }
-.leaflet-container .leaflet-tooltip.num { background: var(--ink); color: #fff; font-weight: 750; padding: .15rem .5rem; box-shadow: none; }
-.leaflet-tooltip.num::before { display: none; }
-.depot { background: var(--ink); color: #fff; font: 650 13px/22px "Bricolage Grotesque", sans-serif; text-align: center; border-radius: 99px; }
-.flow { stroke-dasharray: 1; stroke-dashoffset: 1; animation: draw 1.2s ease-out forwards; pointer-events: none; }
-@keyframes draw { to { stroke-dashoffset: 0; } }
-.legend { position: absolute; z-index: 500; left: .8rem; top: .8rem; display: flex; flex-wrap: wrap; gap: .1rem .9rem; padding: .4rem .85rem; border-radius: 16px; background: rgb(255 255 255 / .92); font-size: var(--small); font-weight: 600; pointer-events: none; max-width: calc(100% - 1.6rem); }
-.legend span::before { content: ""; display: inline-block; width: .7rem; height: .7rem; border-radius: 50%; margin-right: .4rem; background: var(--c); box-shadow: inset 0 0 0 var(--r, 0) var(--moss); }
-
 /* ---------- graph ---------- */
 .stage { position: relative; border-radius: 22px; overflow: hidden; border: 1.5px solid var(--line);
   background: radial-gradient(circle at 1px 1px, rgb(29 59 54 / .13) 1px, transparent 0) 0 0 / 20px 20px, linear-gradient(160deg, #fbf8f0, #f1ecdd); }
-.stage .graph { height: clamp(26rem, calc(100vh - 21.5rem), 36rem); overflow-x: auto; overflow-y: hidden; }
+.stage .graph { overflow-x: auto; overflow-y: hidden; }
+.stage .full { height: clamp(34rem, calc(100vh - 11rem), 46rem); }
 
 /* ---------- home ---------- */
 .hero { display: grid; grid-template-columns: minmax(0, 1.05fr) minmax(0, 1fr); gap: 3rem; align-items: center; }
@@ -113,7 +99,7 @@ input[type=range] { width: 100%; accent-color: var(--moss-deep); display: block;
 .scene svg * { transition: opacity 1.2s, fill 1.2s; }
 .sway { transform-box: view-box; transform-origin: 320px 400px; animation: sway 7s ease-in-out infinite; }
 @keyframes sway { 0%, 100% { transform: rotate(-.8deg); } 50% { transform: rotate(.9deg); } }
-.features { display: grid; grid-template-columns: repeat(4, 1fr); gap: 1.2rem; margin-top: 3rem; }
+.features { display: grid; grid-template-columns: repeat(3, 1fr); gap: 1.2rem; margin-top: 3rem; }
 .feature { display: flex; flex-direction: column; background: #fff; border: 1.5px solid var(--line); border-radius: 24px; overflow: hidden; text-decoration: none; color: inherit; transition: transform .25s, border-color .25s; }
 .feature:hover { transform: translateY(-4px); border-color: var(--moss); }
 .feature svg { display: block; width: 100%; height: 8.5rem; background: var(--bg); }
@@ -145,45 +131,19 @@ input[type=range] { width: 100%; accent-color: var(--moss-deep); display: block;
 .parts b { font-size: 1.15rem; }
 .parts small { color: var(--soft); font-size: var(--small); display: block; }
 .total { border-top: 1.5px solid var(--line); margin-top: .7rem; padding-top: .6rem; display: flex; justify-content: space-between; font-weight: 700; }
-.ranks { display: flex; align-items: flex-end; gap: 5px; height: 13rem; overflow-x: auto; padding-top: 1.6rem; position: relative; }
-.ranks button { flex: 1; min-width: 1.7rem; height: 100%; border: 0; background: none; padding: 0; display: flex; flex-direction: column; justify-content: flex-end; align-items: center; font-size: 13px; font-weight: 650; }
-.ranks i { width: 100%; border-radius: 6px 6px 2px 2px; background: var(--c); opacity: .82; transition: height .8s cubic-bezier(.2, .8, .2, 1), background .4s; display: block; }
-.ranks button:hover i, .ranks [aria-pressed=true] i { opacity: 1; }
-.ranks [aria-pressed=true] { color: #fff; }
-.ranks span { padding: .1rem .3rem; border-radius: 6px; margin-top: .25rem; }
-.ranks [aria-pressed=true] span { background: var(--ink); }
 .weight b { font-size: 2.8rem; font-weight: 800; font-stretch: 76%; line-height: 1; color: var(--c); display: block; margin-bottom: .3rem; }
 .weight p { color: var(--soft); }
 
 /* ---------- graph page ---------- */
 .question { display: flex; align-items: center; gap: .6rem; flex-wrap: wrap; font-size: 1.15rem; font-weight: 650; margin-bottom: 1rem; }
 .question .seg { margin-left: auto; }
-.answer { padding: .7rem 1.2rem; min-height: 6.4rem; border-left: 5px solid var(--c, var(--moss)); border-radius: 6px 22px 22px 6px; }
+.answer { margin-top: 1rem; padding: 1rem 1.3rem; border-left: 5px solid var(--c, var(--moss)); border-radius: 6px 22px 22px 6px; }
 .answer h2 { font-size: 1.35rem; margin-bottom: .2rem; }
 .answer p { font-size: 1.02rem; line-height: 1.4; }
 .duel { display: grid; grid-template-columns: 1fr 1fr; gap: 1.2rem; margin-top: 1.2rem; }
 .facts { display: grid; grid-template-columns: repeat(4, auto); justify-content: space-between; gap: .4rem 1rem; margin-top: .8rem; }
 .facts dt { font-size: var(--small); color: var(--soft); }
 .facts dd { margin: 0; font-size: 1.3rem; font-weight: 760; font-stretch: 85%; }
-
-/* ---------- plan ---------- */
-.controls { display: grid; grid-template-columns: 1fr 1fr auto; gap: 2rem; align-items: center; margin-bottom: 1.2rem; }
-.controls label { display: flex; justify-content: space-between; align-items: baseline; font-weight: 600; }
-.controls output { font-size: 1.4rem; font-weight: 800; font-stretch: 80%; }
-.versus { display: grid; gap: 1.1rem; margin: .9rem 0 1rem; }
-.versus div > p { display: flex; justify-content: space-between; align-items: baseline; font-weight: 650; }
-.versus b { font-size: 2.1rem; font-weight: 800; font-stretch: 76%; line-height: 1.1; }
-.versus .track { height: 1.1rem; }
-.limits li { padding: .7rem 0; border-top: 1px solid var(--line); }
-.limits p { display: flex; justify-content: space-between; gap: 1rem; margin-bottom: .35rem; }
-.limits p b { white-space: nowrap; }
-table { width: 100%; border-collapse: collapse; }
-th { text-align: left; font-size: var(--small); color: var(--soft); font-weight: 600; padding: .4rem .7rem; }
-td { padding: .6rem .7rem; border-top: 1px solid var(--line); }
-td.n, th.n { text-align: right; }
-td a { font-weight: 600; }
-.dot { display: inline-block; width: .7rem; height: .7rem; border-radius: 50%; margin-right: .45rem; background: var(--c); }
-.table-wrap { overflow-x: auto; }
 
 /* ---------- waste ---------- */
 .give { display: grid; grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr); gap: 2.5rem; align-items: stretch; }
@@ -229,20 +189,58 @@ td a { font-weight: 600; }
   @view-transition { navigation: none; }
 }
 
-/* ---------- zone ---------- */
-.field { position: relative; border-radius: 22px; overflow: hidden; border: 1.5px solid var(--line); background: #ead9b0; align-self: start; }
-.field svg { display: block; width: 100%; touch-action: none; cursor: copy; user-select: none; }
-.field .cell { transition: fill .5s; pointer-events: none; }
-.field .tree, .field .grip { cursor: grab; outline: none; }
-.field .tree:focus-visible .halo, .field .tree.on .halo { stroke: var(--ink); stroke-width: .8; }
-.field .grip:focus-visible { stroke: var(--lamp); stroke-width: 1; }
-.field .crown { transition: fill .4s; }
-.field text { font: 750 3.1px "Bricolage Grotesque", sans-serif; text-anchor: middle; fill: #fff; pointer-events: none; }
-.runoff { stroke: var(--lake); stroke-width: .7; stroke-linecap: round; stroke-dasharray: 2.5 3.5; animation: run 1.4s linear infinite; pointer-events: none; }
-@keyframes run { to { stroke-dashoffset: -6; } }
-.scale { display: grid; grid-template-columns: auto 1fr auto; gap: .6rem; align-items: center; font-size: var(--small); color: var(--soft); margin-top: .7rem; }
-.scale i { height: .7rem; border-radius: 99px; background: linear-gradient(90deg, #ecd6a2, #9dbfae, #2b7d9c); }
-.knobs { display: grid; gap: .9rem; margin-top: 1rem; }
-.knobs label { display: flex; justify-content: space-between; font-weight: 600; }
-.knobs output { font-weight: 800; font-stretch: 82%; font-size: 1.15rem; }
-.zone-key { align-items: center; display: flex; flex-wrap: wrap; gap: .3rem 1.1rem; font-size: var(--small); font-weight: 600; margin-top: .7rem; }
+
+/* ---------- farm ---------- */
+.farm-page { max-width: 100rem; padding-top: 1.1rem; }
+.farm-page .head { margin-bottom: .9rem; align-items: center; grid-template-columns: auto minmax(0, 1fr); }
+.farm-page h1 { font-size: clamp(1.9rem, 3vw, 2.6rem); }
+.farm { display: grid; grid-template-columns: minmax(0, 1fr) 23.5rem; gap: 1.1rem; align-items: stretch; }
+.land { position: relative; aspect-ratio: 400 / 230; width: 100%; align-self: start; border-radius: 22px; overflow: hidden; border: 1.5px solid var(--line); background: #a9b98d; }
+.land svg { position: absolute; inset: 0; width: 100%; height: 100%; user-select: none; touch-action: manipulation; }
+.land .lot { cursor: pointer; outline: none; }
+.land .lot > path { stroke: #fff; stroke-width: .8; stroke-linejoin: round; transition: stroke-width .2s; }
+.land .lot:hover > .ground, .land .lot:focus-visible > .ground { stroke-width: 2.6; }
+.land.zoomed .lot { cursor: copy; }
+.land.zoomed .lot:not(.open) { opacity: .4; cursor: pointer; }
+.land .pattern { stroke: none !important; pointer-events: none; }
+.land .tree { transition: fill .4s; stroke: rgb(255 255 255 / .85); stroke-width: .6; pointer-events: none; }
+.land.zoomed .open .tree { pointer-events: auto; cursor: grab; touch-action: none; outline: none; }
+.land .tree.on, .land .tree:focus-visible { stroke: var(--ink); stroke-width: 1.2; }
+.land .tag-lot { pointer-events: none; transition: opacity .3s; }
+.land .tag-lot text { font: 760 7.2px "Bricolage Grotesque", sans-serif; fill: #fff; text-anchor: middle; }
+.land .tag-lot .soil { font-weight: 600; font-size: 5.6px; }
+.land.zoomed .tag-lot { opacity: 0; }
+.land .grip { cursor: grab; touch-action: none; fill: #fff; stroke: var(--ink); stroke-width: 1; outline: none; }
+.land .grip:focus-visible { stroke: var(--lamp); stroke-width: 2.2; }
+.land.zoomed .grip { display: none; }
+.runoff { stroke: #5fb6d3; stroke-width: 1; stroke-linecap: round; stroke-dasharray: 3 4; animation: run 1.5s linear infinite; pointer-events: none; }
+@keyframes run { to { stroke-dashoffset: -7; } }
+.land .back { position: absolute; left: .9rem; top: .9rem; background: #fff; border-color: transparent; }
+.land .back:hover { background: var(--paper-2); }
+.key { display: flex; flex-wrap: wrap; align-items: center; gap: .35rem 1.2rem; font-size: var(--small); font-weight: 600; }
+.dot { display: inline-block; width: .7rem; height: .7rem; border-radius: 50%; margin-right: .45rem; background: var(--c); }
+.side { display: flex; flex-direction: column; gap: .8rem; padding: 1.1rem 1.2rem; }
+.side .score { margin: 0; } .side .score b { font-size: 3.9rem; }
+.lots { display: grid; }
+.lots button { display: grid; grid-template-columns: 3.4rem 1fr 2.6rem; gap: .7rem; align-items: center; width: 100%; border: 0; background: none; text-align: left; padding: .42rem .3rem; border-radius: 10px; }
+.lots button:hover { background: var(--paper-2); }
+.lots small { font-size: var(--small); color: var(--soft); display: block; line-height: 1.2; margin-bottom: .2rem; }
+.lots b:last-child { text-align: right; font-size: 1.15rem; font-weight: 800; font-stretch: 80%; }
+.pair { display: grid; gap: .6rem; }
+.pair p { display: flex; justify-content: space-between; align-items: baseline; gap: 1rem; font-size: .95rem; }
+.pair b { font-size: 1.3rem; font-weight: 800; font-stretch: 80%; }
+.knobs { display: flex; flex-wrap: wrap; gap: .8rem 1.6rem; align-items: center; margin-top: .9rem; }
+.knobs label { font-weight: 600; } .knobs input { width: 9rem; display: inline-block; vertical-align: middle; margin: 0 .5rem; }
+.strip { width: 100%; min-width: 46rem; display: block; }
+.strip text { font: 600 14px "Bricolage Grotesque", sans-serif; fill: var(--ink); }
+.strip .soft { fill: var(--soft); font-weight: 500; font-size: 13px; }
+.strip circle { transition: cx .6s; }
+.soils { display: flex; flex-wrap: wrap; gap: .55rem; align-items: center; }
+.soils button { display: inline-flex; align-items: center; gap: .55rem; background: #fff; border: 1.5px solid var(--line); border-radius: 99px; padding: .45rem 1.1rem .45rem .5rem; font-weight: 650; }
+.soils button::before { content: ""; width: 1.5rem; height: 1.5rem; border-radius: 50%; background: linear-gradient(var(--a) 34%, var(--b) 34% 67%, var(--d) 67%); }
+.soils button:hover { border-color: var(--moss); }
+.soils button[aria-pressed=true] { background: var(--moss-deep); border-color: var(--moss-deep); color: #fff; }
+.match { display: grid; grid-template-columns: repeat(auto-fill, minmax(16.5rem, 1fr)); gap: 1rem; margin-top: 1.2rem; }
+.match .panel { padding: 1rem 1.1rem; display: grid; gap: .45rem; align-content: start; }
+.match .gain { font-size: 1.9rem; font-weight: 800; font-stretch: 77%; line-height: 1; color: var(--moss-deep); }
+@media (max-width: 1060px) { .farm, .farm-page .head { grid-template-columns: minmax(0, 1fr); } .features { grid-template-columns: 1fr; } }

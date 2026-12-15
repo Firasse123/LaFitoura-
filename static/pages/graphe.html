@@ -2,97 +2,89 @@
 <html lang="fr">
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Graphe de connaissances, DAWRA</title>
+<title>Déchets et sols, DAWRA</title>
 <link rel="icon" href="data:,"><link rel="stylesheet" href="/static/css/app.css">
 </head>
 <body>
-<main class="page">
-  <div class="head" style="margin-bottom:1rem;align-items:center">
-    <h1>Chaque décision a son chemin.</h1>
-    <section class="panel answer" id="answer" aria-live="polite"><h2 id="t"></h2><p id="x"></p></section>
+<main class="page farm-page">
+  <div class="head">
+    <h1>Quel déchet pour quel sol ?</h1>
+    <div><p style="font-weight:650;margin-bottom:.5rem" id="soils-l">Choisissez vos sols, un ou plusieurs</p><div class="soils" id="soils" role="group" aria-labelledby="soils-l"></div></div>
   </div>
-  <form class="question" id="ask">
-    <span>Pourquoi la parcelle</span><select id="a" aria-label="Première parcelle"></select>
-    <span>et pas la</span><select id="b" aria-label="Deuxième parcelle"></select><span>?</span>
-    <button class="primary" id="go">Expliquer</button>
-    <div class="seg" role="group" aria-label="Langue"><button type="button" data-lang="fr" aria-pressed="true">Français</button><button type="button" data-lang="derja" aria-pressed="false">Derja</button></div>
-  </form>
-  <div class="stage"><div class="graph" id="graph"></div></div>
-  <div class="duel" id="duel" hidden></div>
+  <div class="stage"><div class="graph full" id="full"></div></div>
+  <div class="panel answer" id="answer" aria-live="polite"><h2 id="t"></h2><p id="x"></p></div>
 
   <section class="section">
-    <h2>Pourquoi un graphe ?</h2>
-    <p class="lede">Parce qu'il décide vraiment. L'optimiseur lit ses liens avant de calculer.</p>
-    <div class="cols3">
-      <div class="panel"><h3>Il autorise</h3><p>Une matière peut aller sur une parcelle seulement si un lien la relie à son sol. Le paillis de palme convient au sol salin, le compost de fitoura non.</p></div>
-      <div class="panel"><h3>Il bloque</h3><p>Un déchet dangereux ou inconnu est relié à une règle, jamais à une matière. Il ne peut donc atteindre aucune parcelle.</p></div>
-      <div class="panel"><h3>Il explique</h3><p>Le chemin affiché est celui que le calcul a utilisé. Le pourcentage sur un lien est le gain estimé de la matière sur ce sol.</p></div>
-    </div>
+    <h2 id="mini-t">Le chemin jusqu'à vos lots</h2>
+    <p class="lede" id="mini-x"></p>
+    <div class="stage"><div class="graph" id="mini"></div></div>
+  </section>
+
+  <section class="section">
+    <h2 id="match-t"></h2>
+    <p class="lede">Le gain est une estimation sur le poids des olives. Seul le compost de Zarzis s'appuie sur une étude, les autres gains sont des hypothèses.</p>
+    <div class="match" id="match"></div>
   </section>
 </main>
 <script src="/static/vendor/force-graph.min.js"></script>
 <script type="module">
-import { $, num, el, api, guard, toast, start, riskColor } from '/static/js/common.js';
-import { createGraph, SOIL } from '/static/js/graph.js';
-const q = new URLSearchParams(location.search);
-let S, lang = 'fr', asked = false, first = true;
-function say(title, text, color = 'var(--moss)') {
-  $('t').textContent = title; $('x').textContent = text; $('answer').style.setProperty('--c', color);
-}
-const graph = createGraph($('graph'), { onNode(n, near) {
-  if (n.type === 'plot') return pick(+n.id.split(':')[1]);
-  asked = false; $('duel').hidden = true; graph.light(near);
-  if (n.type === 'study') say(n.label, n.detail, 'var(--ink)');
-  else if (n.type === 'material') {
-    const m = S.materials.find(x => 'material:' + x.id === n.id);
-    say(n.label, `Stock : ${num(m.stock)} t, dont ${num(m.used)} t dans le plan. Le gain est estimé, base : ${n.detail}. À valider par un agronome.`);
-  } else if (n.type === 'waste') {
-    const w = S.wastes.find(x => x.node === n.id);
-    say(n.label, w ? w.message : 'Ce déchet doit être traité avant de rejoindre une parcelle.', w && !w.accepted ? 'var(--ember)' : '#a97a45');
-  } else if (n.type === 'soil') say(n.label, 'Seules les matières reliées à ce sol peuvent aller sur ses parcelles.', SOIL[n.id][2]);
-  else if (n.type === 'rule') say(n.label, 'Cette règle bloque le déchet avant le calcul du plan.', 'var(--ember)');
-  else say(n.label, 'Étape obligatoire entre le déchet brut et la matière utilisable.', 'var(--lake)');
-} });
-window.dawraGraph = graph;
+import { $, num, el, start } from '/static/js/common.js';
+import { createFull, createMini, forSoils, SOIL } from '/static/js/graph.js';
+let S, chosen = [], first = true;
+const label = id => S.graph.nodes.find(n => n.id === id).label;
+const lower = t => t[0].toLowerCase() + t.slice(1);
+const list = a => a.length > 1 ? a.slice(0, -1).join(', ') + ' et ' + a.at(-1) : a[0] || '';
+function say(title, text, color = 'var(--moss)') { $('t').textContent = title; $('x').textContent = text; $('answer').style.setProperty('--c', color); }
+const wastesOf = m => S.graph.links.filter(l => l.material === m).map(l => label(l.source));
+const soilsOf = m => S.graph.links.filter(l => l.uplift && l.source === m).sort((a, b) => b.uplift - a.uplift).map(l => `${lower(label(l.target))} (+${num(l.uplift * 100)} %)`);
 
-const fact = (k, v) => el('div', {}, el('dt', { textContent: k }), el('dd', { textContent: v }));
-function card(p) {
-  return el('div', { className: 'panel' },
-    el('h3', {}, el('span', { className: 'dot', style: { '--c': riskColor(p) } }), `Parcelle ${p.id}, ${p.farmer}`),
-    el('p', { className: 'note', textContent: `${p.soil_label}. Pour une tonne de ${p.best.label[0].toLowerCase() + p.best.label.slice(1)}, ${p.tonnes ? 'la matière reçue' : 'la meilleure option en stock'} :` }),
-    el('dl', { className: 'facts' }, fact('Risque', num(p.risk)), fact('Olives gagnées', `${num(p.best.benefit_tnd_t)} TND`),
-      fact('Coût', `${num(p.best.cost_tnd_t)} TND`), fact('Reçoit', `${num(p.tonnes)} t`)));
+const full = createFull($('full'), { onNode(n) {
+  if (n.type === 'soil') return toggle(n.id);
+  full.light([n.id]);
+  const m = n.id.split(':')[1], link = S.graph.links.find(l => l.source === n.id);
+  if (n.type === 'waste') link.material
+    ? say(n.label, `Devient : ${lower(label('material:' + link.material))}. Convient au ${list(soilsOf('material:' + link.material))}.`, '#a97a45')
+    : say(n.label, `Bloqué. ${S.graph.nodes.find(x => x.id === link.target).detail}`, 'var(--ember)');
+  else if (n.type === 'material') say(n.label, `Fabriqué avec : ${list([...new Set(wastesOf(m))].map(lower))}. Convient au ${list(soilsOf(n.id))}. Base : ${n.detail}.`);
+  else if (n.type === 'treatment') say(n.label, 'Étape obligatoire entre le déchet brut et la matière utilisable.', 'var(--lake)');
+  else say(n.label, n.detail, n.type === 'rule' ? 'var(--ember)' : 'var(--ink)');
+} });
+const mini = createMini($('mini'), { onNode(n) { if (n.type === 'lot') location.href = '/risque?lot=' + n.id.split(':')[1]; else if (n.type === 'soil') toggle(n.id); } });
+window.dawraGraph = { full, mini };
+
+function toggle(id) { chosen = chosen.includes(id) ? chosen.filter(s => s !== id) : [...chosen, id]; update(); }
+function update() {
+  for (const b of $('soils').children) b.setAttribute('aria-pressed', chosen.includes(b.dataset.id));
+  full.light(chosen);
+  const names = chosen.map(s => lower(label(s))), soils = chosen.length ? chosen : ['soil:sandy'];
+  if (!chosen.length) say('Tous les liens entre déchets et sols', 'Choisissez un sol pour voir les déchets qui lui conviennent, ou cliquez sur n\'importe quel élément. Les déchets en rouge sont bloqués par une règle.');
+  else {
+    const mats = new Set(S.graph.links.filter(l => l.uplift && chosen.includes(l.target)).map(l => l.source.split(':')[1]));
+    const n = S.graph.links.filter(l => l.material && mats.has(l.material)).length;
+    say(list(names)[0].toUpperCase() + list(names).slice(1), `${n} déchets peuvent aider ${chosen.length > 1 ? 'au moins un de ces sols' : 'ce sol'}, grâce à ${mats.size} matières. Plus le lien vers le sol est épais, plus le gain estimé est grand.`);
+  }
+  const shown = soils.map(s => lower(label(s)));
+  $('mini-x').textContent = `${chosen.length ? '' : 'Exemple avec le sol sableux. '}Les 3 meilleures matières ${soils.length > 1 ? 'de chaque sol' : 'de ce sol'}, les déchets pour les fabriquer, et les lots de la ferme concernés.`;
+  mini.show(forSoils(S.graph, soils));
+  $('match-t').textContent = `Tout ce qui convient au ${list(shown)}`;
+  const links = S.graph.links.filter(l => l.uplift && soils.includes(l.target));
+  const best = [...new Set(links.map(l => l.source))].map(m => ({ m, links: links.filter(l => l.source === m).sort((a, b) => b.uplift - a.uplift) })).sort((a, b) => b.links[0].uplift - a.links[0].uplift);
+  $('match').replaceChildren(...best.map(({ m, links: ls }) => el('div', { className: 'panel' },
+    el('p', { className: 'gain', textContent: `+${num(ls[0].uplift * 100)} %` }), el('h3', { textContent: label(m) }),
+    soils.length > 1 ? el('p', { className: 'note', textContent: ls.map(l => `${label(l.target).replace('Sol ', '')} +${num(l.uplift * 100)} %`).join(', ') }) : null,
+    el('p', { textContent: `Avec : ${list([...new Set(wastesOf(m.split(':')[1]))].map(lower))}.` }))));
 }
-const ask = guard(async () => {
-  const a = +$('a').value, b = +$('b').value;
-  if (a === b) return toast('Choisissez deux parcelles différentes.');
-  $('go').disabled = true;
-  try {
-    const r = await api('explain', { plot_id: a, compare_plot_id: b, language: lang });
-    asked = true; S = r.state; graph.update(S); graph.light(r.path, r.compare_path);
-    const get = r.facts.plots[0].tonnes > 0;
-    say(`La parcelle ${a} ${get ? `reçoit ${num(r.facts.plots[0].tonnes)} t` : 'ne reçoit rien pour l\'instant'}`, r.text, get ? 'var(--moss)' : 'var(--amber)');
-    $('duel').replaceChildren(...r.facts.plots.map(card)); $('duel').hidden = false;
-  } finally { $('go').disabled = false; }
-});
-function pick(id) { if (+$('b').value === id) $('b').value = $('a').value; $('a').value = id; ask(); }
-$('ask').addEventListener('submit', e => { e.preventDefault(); ask(); });
-for (const b of document.querySelectorAll('[data-lang]')) b.addEventListener('click', () => {
-  lang = b.dataset.lang;
-  for (const o of document.querySelectorAll('[data-lang]')) o.setAttribute('aria-pressed', o === b);
-  if (asked) ask();
-});
 start((state, reset) => {
   S = state;
-  if (!$('a').options.length) for (const id of ['a', 'b']) for (const p of S.plots) $(id).add(new Option(`${p.id} ${p.farmer}`, p.id));
-  if (first || reset) {
-    $('a').value = 12; $('b').value = 7; asked = false; $('duel').hidden = true; graph.light();
-    say('Sans lien, rien ne part', 'Le graphe relie un déchet à une parcelle. Posez la question et le chemin s\'allume, ou cliquez sur une carte pour la lire.');
+  if (!$('soils').children.length) for (const s of S.soils) {
+    const id = 'soil:' + s.id, [a, b, d] = SOIL[id];
+    const btn = el('button', { type: 'button', textContent: s.label.replace('Sol ', '').replace(/^./, c => c.toUpperCase()), style: { '--a': a, '--b': b, '--d': d }, onclick: () => toggle(id) });
+    btn.dataset.id = id; $('soils').append(btn);
   }
-  graph.update(S);
-  const want = +q.get('a');
-  if (first && S.plots.some(p => p.id === want)) pick(want);
-  first = false;
+  full.show(S.graph);
+  if (reset) chosen = [];
+  else if (first) { const want = 'soil:' + new URLSearchParams(location.search).get('sol'); if (SOIL[want]) chosen = [want]; }
+  first = false; update();
 });
 </script>
 </body>

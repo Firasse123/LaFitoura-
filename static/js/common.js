@@ -4,9 +4,9 @@ export const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
 export const num = n => n.toLocaleString('fr-FR', { maximumFractionDigits: 2 });
 export const one = n => n.toLocaleString('fr-FR', { minimumFractionDigits: 1, maximumFractionDigits: 1 });
 export const C = { ember: '#b5402f', amber: '#dd9630', moss: '#3f7a4a', lake: '#2b7d9c', ink: '#1d3b36' };
-export const riskColor = p => p.risk >= 75 ? C.ember : C.amber;
+export const riskColor = r => r >= 75 ? C.ember : r >= 65 ? C.amber : C.moss;
 
-const PAGES = [['/', 'Accueil'], ['/risque', 'Risque'], ['/zone', 'Zone'], ['/graphe', 'Graphe'], ['/plan', 'Plan'], ['/dechets', 'Déchets'], ['/methode', 'Méthode']];
+const PAGES = [['/', 'Accueil'], ['/risque', 'Risque par lots'], ['/graphe', 'Graphe'], ['/dechets', 'Déchets'], ['/methode', 'Méthode']];
 
 /** Create an element. Text always goes through textContent. */
 export function el(tag, props = {}, ...kids) {
@@ -74,14 +74,14 @@ export function start(render) {
     el('a', { className: 'brand', href: '/', textContent: 'DAWRA' }), nav,
     el('div', { className: 'tags' }, tagDry, el('span', { className: 'tag', textContent: 'Données simulées' }), reset))));
   document.body.append(el('footer', { className: 'foot', textContent:
-    'Parcelles, agriculteurs, stocks, prix et coûts sont simulés. Les gains sont des estimations, à valider par un agronome.' }));
+    'La ferme, les arbres, les sols et le climat sont simulés. Les risques et les gains sont des estimations, à valider par un agronome.' }));
   const load = guard(async () => paint(await api('state'), false));
   addEventListener('pageshow', e => { if (e.persisted) load(); });
   load();
   return paint;
 }
 
-/** Drought button shared by the risk and plan pages. */
+/** Drought button of the risk page. */
 export function droughtButton(btn, paint, after) {
   btn.addEventListener('click', guard(async () => {
     const on = btn.getAttribute('aria-pressed') !== 'true';
