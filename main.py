@@ -10,7 +10,6 @@ from pydantic import BaseModel, Field, field_validator
 
 import data as D
 import llm
-import zone
 from engine import Engine, match_waste, normalise
 
 STATIC = Path(__file__).with_name("static")
@@ -19,10 +18,19 @@ engine = Engine()
 lock = Lock()
 
 
+X = Annotated[float, Field(ge=0, le=D.WIDTH, allow_inf_nan=False)]
+Y = Annotated[float, Field(ge=0, le=D.HEIGHT, allow_inf_nan=False)]
+LotId = Literal["A", "B", "C", "D", "E", "F", "G", "H"]
+
+
 class Settings(BaseModel):
-    budget: float | None = Field(None, ge=0, le=20000, allow_inf_nan=False)
-    fitoura_stock: float | None = Field(None, ge=0, le=200, allow_inf_nan=False)
     drought: bool | None = None
+    road: tuple[X, Y, X, Y] | None = None
+    slope: float | None = Field(None, ge=0, le=10, allow_inf_nan=False)
+    flow: float | None = Field(None, ge=0, le=360, allow_inf_nan=False)
+    lot_id: LotId | None = None
+    soil: Literal["sandy", "saline", "limestone", "clay", "loamy"] | None = None
+    trees: list[tuple[X, Y]] | None = Field(None, max_length=D.MAX_TREES)
 
 
 class Waste(BaseModel):
@@ -40,21 +48,9 @@ class Waste(BaseModel):
 
 
 class Explain(BaseModel):
-    plot_id: int
-    compare_plot_id: int
+    lot_id: LotId
+    compare_lot_id: LotId
     language: Literal["fr", "derja"] = "fr"
-
-
-Metre = Annotated[float, Field(ge=-20, le=160, allow_inf_nan=False)]
-
-
-class Zone(BaseModel):
-    plot_id: int
-    trees: list[tuple[Metre, Metre]] = Field(max_length=60)
-    road: tuple[Metre, Metre, Metre, Metre]
-    slope: float = Field(ge=0, le=10, allow_inf_nan=False)
-    flow: float = Field(ge=0, le=360, allow_inf_nan=False)
-    tonnes: float = Field(ge=0, le=100, allow_inf_nan=False)
 
 
 @app.get("/api/state")
@@ -66,7 +62,7 @@ def get_state():
 @app.post("/api/settings")
 def post_settings(body: Settings):
     with lock:
-        engine.update_settings(**body.model_dump())
+        engine.update(**body.model_dump())
         return engine.state()
 
 
@@ -84,32 +80,14 @@ def post_waste(body: Waste):
 
 @app.post("/api/explain")
 def post_explain(body: Explain):
+    if body.lot_id == body.compare_lot_id:
+        raise HTTPException(422, "Choisissez deux lots différents")
     with lock:
-        plots = {p["id"]: p for p in engine.state()["plots"]}
-        ids = [body.plot_id, body.compare_plot_id]
-        if any(i not in plots for i in ids):
-            raise HTTPException(404, "Parcelle inconnue")
-        if ids[0] == ids[1]:
-            raise HTTPException(422, "Choisissez deux parcelles différentes")
-        engine.focus = ids
-        keys = ("id", "farmer", "soil", "soil_label", "risk", "km", "trees", "trees_covered",
-                "tonnes", "received", "reason", "best")
-        facts = {"plots": [{k: plots[i][k] for k in keys} for i in ids]}
-        out = {"path": engine.plot_path(ids[0]), "compare_path": engine.plot_path(ids[1]),
-               "facts": facts, "state": engine.state()}
-    out["text"], out["source"] = llm.explain(facts, body.language)
-    return out
-
-
-@app.post("/api/zone")
-def post_zone(body: Zone):
-    """Water per tree inside one field. It reads the state and never changes the plan."""
-    plot = next((p for p in D.PLOTS if p["id"] == body.plot_id), None)
-    if plot is None:
-        raise HTTPException(404, "Parcelle inconnue")
-    with lock:
-        deficit, materials = engine.climate(plot)[1], engine.compatible(plot)
-    return zone.analyse(plot, deficit, materials, body.trees, body.road, body.slope, body.flow, body.tonnes)
+        lots = [engine.lot_view(i) for i in (body.lot_id, body.compare_lot_id)]
+    keys = ("id", "soil", "soil_label", "risk", "high", "near", "far", "advice")
+    facts = {"near_m": D.NEAR_ROAD, "lots": [{**{k: v[k] for k in keys}, "trees": len(v["trees"])} for v in lots]}
+    text, source = llm.explain(facts, body.language)
+    return {"facts": facts, "text": text, "source": source}
 
 
 @app.post("/api/reset")
@@ -119,8 +97,7 @@ def post_reset():
         return engine.state()
 
 
-PAGES = {"/": "accueil", "/risque": "risque", "/zone": "zone", "/graphe": "graphe", "/plan": "plan",
-         "/dechets": "dechets", "/methode": "methode"}
+PAGES = {"/": "accueil", "/risque": "risque", "/graphe": "graphe", "/dechets": "dechets", "/methode": "methode"}
 
 
 def _page(name):

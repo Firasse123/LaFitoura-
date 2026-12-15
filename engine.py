@@ -1,14 +1,11 @@
-"""Knowledge graph, risk, benefit, optimiser and the views used by the screen."""
+"""One farm divided into lots: drought risk per tree, knowledge graph and waste rules."""
 import math
 import re
 import unicodedata
 
 import networkx as nx
-from ortools.linear_solver import pywraplp
 
 import data as D
-
-EPS = 1e-6
 
 
 def normalise(text):
@@ -40,39 +37,114 @@ def match_waste(name):
     return "unknown", True
 
 
-def road_km(plot):
-    lat1, lat2 = math.radians(plot["lat"]), math.radians(D.DEPOT["lat"])
-    dlat, dlon = lat2 - lat1, math.radians(D.DEPOT["lon"] - plot["lon"])
-    a = math.sin(dlat / 2) ** 2 + math.cos(lat1) * math.cos(lat2) * math.sin(dlon / 2) ** 2
-    return round(2 * 6371 * math.asin(math.sqrt(a)) * D.ROAD_FACTOR, 1)
+def fr(n):
+    """French number: 2.5 -> 2,5 and 20.0 -> 20"""
+    return f"{n:g}".replace(".", ",")
+
+
+def _grid(corners, columns=5, rows=5):
+    """Trees planted in rows inside a lot, with the outer rows close to its edges."""
+    (ax, ay), (bx, by), (cx, cy), (dx, dy) = corners
+    trees = []
+    for j in range(rows):
+        v = 0.05 + 0.9 * j / (rows - 1)
+        for i in range(columns):
+            u = 0.09 + 0.82 * i / (columns - 1)
+            top, bottom = (ax + (bx - ax) * u, ay + (by - ay) * u), (dx + (cx - dx) * u, dy + (cy - dy) * u)
+            trees.append([round(top[k] + (bottom[k] - top[k]) * v, 1) for k in (0, 1)])
+    return trees
 
 
 class Engine:
     def __init__(self):
         self.reset()
 
-    # ---------- state ----------
     def reset(self):
-        self.budget = D.DEFAULT_BUDGET
-        self.base_stock = dict(D.DEFAULT_STOCK)
-        self.added = {m: 0.0 for m in D.MATERIALS}
         self.drought = False
+        self.road, self.slope, self.flow = list(D.ROAD), D.SLOPE, D.FLOW
+        self.lots = {i: {"soil": soil, "corners": corners, "trees": _grid(corners)}
+                     for i, soil, corners in D.LOTS}
         self.wastes = []
-        self.focus = [12, 7]
+        self.collected = {m: 0.0 for m in D.MATERIALS}
         self._build_graph()
-        self.solve()
 
-    def update_settings(self, budget=None, fitoura_stock=None, drought=None):
-        if budget is not None:
-            self.budget = budget
-        if fitoura_stock is not None:
-            self.base_stock["composted_fitoura"] = fitoura_stock
+    def update(self, drought=None, road=None, slope=None, flow=None, lot_id=None, soil=None, trees=None):
         if drought is not None:
             self.drought = drought
-        self.solve()
+        if road is not None:
+            self.road = list(road)
+        if slope is not None:
+            self.slope = slope
+        if flow is not None:
+            self.flow = flow
+        if lot_id is not None:
+            if soil is not None:
+                self.lots[lot_id]["soil"] = soil
+                for old in [s for s in self.g.predecessors(f"lot:{lot_id}")]:
+                    self.g.remove_edge(old, f"lot:{lot_id}")
+                self.g.add_edge(f"soil:{soil}", f"lot:{lot_id}", rel="SOL_DE")
+            if trees is not None:
+                self.lots[lot_id]["trees"] = [list(t) for t in trees]
 
-    def stock(self, m):
-        return self.base_stock[m] + self.added[m]
+    # ---------- risk ----------
+    def climate(self):
+        extra = D.DROUGHT if self.drought else {"heat": 0, "rain_deficit": 0}
+        return {k: min(100, v + extra[k]) for k, v in D.CLIMATE.items()}
+
+    def runoff(self, x, y):
+        """Extra water from the road, and the distance to its edge. Rain is the same everywhere."""
+        x1, y1, x2, y2 = self.road
+        dx, dy = x2 - x1, y2 - y1
+        length2 = dx * dx + dy * dy
+        t = 0 if length2 == 0 else max(0, min(1, ((x - x1) * dx + (y - y1) * dy) / length2))
+        ox, oy = x - (x1 + t * dx), y - (y1 + t * dy)
+        dist, angle = math.hypot(ox, oy), math.radians(self.flow)
+        downhill = 0 if dist == 0 else (ox * math.cos(angle) + oy * math.sin(angle)) / dist
+        k = self.slope / 10
+        share = D.FLAT_SHARE * (1 - k) + k * max(0, downhill)
+        edge = max(0, dist - D.ROAD_HALF_WIDTH)
+        return D.RUNOFF_MAX * share * math.exp(-edge / D.RUNOFF_REACH), edge
+
+    def tree_view(self, x, y, soil, climate):
+        water, edge = self.runoff(x, y)
+        deficit = climate["rain_deficit"]
+        water = min(water, deficit)
+        parts = {"heat": D.WEIGHTS["heat"] * climate["heat"],
+                 "rain": D.WEIGHTS["rain"] * (deficit - water),
+                 "soil": D.WEIGHTS["soil"] * D.SOILS[soil]["vulnerability"]}
+        return {"x": x, "y": y, "road_m": round(edge, 1), "runoff": round(water, 1),
+                "deficit": round(deficit - water, 1), "risk": round(sum(parts.values()), 1),
+                "parts": {k: round(v, 1) for k, v in parts.items()}}
+
+    def materials_for(self, soil):
+        """Materials allowed on a soil, read from the CONVIENT_A edges of the graph."""
+        out = []
+        for n in self.g.predecessors(f"soil:{soil}"):
+            m = n.split(":", 1)[1]
+            out.append({"id": m, "label": D.MATERIALS[m]["label"], "uplift": self.g.edges[n, f"soil:{soil}"]["uplift"],
+                        "dose": D.MATERIALS[m]["dose"], "collected": round(self.collected[m], 2)})
+        return sorted(out, key=lambda m: -m["uplift"])
+
+    def lot_view(self, lot_id):
+        lot, climate = self.lots[lot_id], self.climate()
+        trees = [self.tree_view(x, y, lot["soil"], climate) for x, y in lot["trees"]]
+
+        def mean(group):
+            return round(sum(t["risk"] for t in group) / len(group), 1) if group else None
+        near = [t for t in trees if t["road_m"] <= D.NEAR_ROAD]
+        far = [t for t in trees if t["road_m"] > D.NEAR_ROAD]
+        high = sum(t["risk"] >= D.HIGH_RISK for t in trees)
+        materials = self.materials_for(lot["soil"])
+        # what the user already brought, otherwise the best material that can be made here
+        advice = next((m for m in materials if m["collected"] > 0), None) or next(
+            (m for m in materials if m["id"] != "zarzis_multi_compost"), None)
+        if advice:
+            advice = {**advice, "needed": round(high * advice["dose"], 2),
+                      "covers": min(high, int(advice["collected"] / advice["dose"] + 1e-6))}
+        return {"id": lot_id, "soil": lot["soil"], "soil_label": D.SOILS[lot["soil"]]["label"],
+                "corners": lot["corners"], "trees": trees, "risk": mean(trees), "high": high,
+                "near": {"count": len(near), "risk": mean(near)}, "far": {"count": len(far), "risk": mean(far)},
+                "materials": materials, "advice": advice}
 
     # ---------- graph ----------
     def _build_graph(self):
@@ -83,226 +155,67 @@ class Engine:
             g.add_node(f"treatment:{key}", type="treatment", label=t["label"])
         g.add_node(D.STUDY["id"], type="study", label=D.STUDY["label"], detail=D.STUDY["detail"])
         for key, m in D.MATERIALS.items():
-            g.add_node(f"material:{key}", type="material", label=m["label"], detail=m["evidence"])
+            g.add_node(f"material:{key}", type="material", label=m["label"], detail=m["evidence"],
+                       dose=m["dose"])
             for soil, uplift in m["uplift"].items():
                 g.add_edge(f"material:{key}", f"soil:{soil}", rel="CONVIENT_A", uplift=uplift)
         g.add_edge("material:zarzis_multi_compost", D.STUDY["id"], rel="TESTE_PAR")
-        for p in D.PLOTS:
-            g.add_node(f"plot:{p['id']}", type="plot", label=f"Parcelle {p['id']}")
-            g.add_edge(f"soil:{p['soil']}", f"plot:{p['id']}", rel="SOL_DE")
-        for key, label, treatment, material in (
-                ("fitoura", "Fitoura brute", "composting", "composted_fitoura"),
-                ("almond", "Coques d'amande", "pyrolysis", "almond_shell_biochar"),
-                ("palm", "Palmes sèches", "shredding", "palm_mulch")):
-            g.add_node(f"waste:{key}", type="waste", label=label)
-            g.add_edge(f"waste:{key}", f"treatment:{treatment}", rel="NECESSITE")
-            g.add_edge(f"treatment:{treatment}", f"material:{material}", rel="PRODUIT")
+        for fam in D.FAMILIES.values():
+            if fam["allowed"]:
+                g.add_edge(f"treatment:{fam['treatment']}", f"material:{fam['material']}", rel="PRODUIT")
+        for i, (label, family) in enumerate(D.CATALOGUE):
+            self._link_waste(f"waste:{i}", label, family)
+        self._link_waste("waste:zarzis", "Lot de Zarzis prêt", None, ready=True)
+        for i, lot in self.lots.items():
+            g.add_node(f"lot:{i}", type="lot", label=f"Lot {i}")
+            g.add_edge(f"soil:{lot['soil']}", f"lot:{i}", rel="SOL_DE")
 
-    def compatible(self, plot):
-        """Materials allowed on this plot, read from the CONVIENT_A edges of the graph."""
-        (soil,) = self.g.predecessors(f"plot:{plot['id']}")
-        return {n.split(":", 1)[1]: self.g.edges[n, soil]["uplift"]
-                for n in self.g.predecessors(soil)
-                if self.g.edges[n, soil]["rel"] == "CONVIENT_A"}
-
-    # ---------- risk and benefit ----------
-    def climate(self, plot):
-        """Heat and rain deficit, with the drought button applied."""
-        heat, rain = plot["heat"], plot["rain_deficit"]
-        if self.drought:
-            extra = D.DROUGHT["south" if plot["lat"] < D.SOUTH_LAT else "north"]
-            heat = min(100, heat + extra["heat"])
-            rain = min(100, rain + extra["rain_deficit"])
-        return heat, rain
-
-    def risk(self, plot):
-        heat, rain = self.climate(plot)
-        return 0.40 * heat + 0.35 * rain + 0.25 * D.SOILS[plot["soil"]]["vulnerability"]
-
-    def benefit(self, plot, material, uplift):
-        m = D.MATERIALS[material]
-        kg = plot["yield_kg_tree"] * uplift * self.risk(plot) / 100 * D.HARVESTS_COUNTED / m["dose"]
-        cost = m["cost"] + D.TRANSPORT_PER_KM * road_km(plot) + D.APPLICATION_COST
-        return {"kg": kg, "cost": cost, "net": kg * D.OLIVE_PRICE - cost}
-
-    # ---------- optimiser ----------
-    def solve(self):
-        self.options = {(p["id"], m): self.benefit(p, m, up)
-                        for p in D.PLOTS for m, up in self.compatible(p).items()}
-        solver = pywraplp.Solver.CreateSolver("GLOP")
-        x = {k: solver.NumVar(0, solver.infinity(), f"x_{k[0]}_{k[1]}") for k in self.options}
-        for m in D.MATERIALS:
-            solver.Add(sum(v for (_, mm), v in x.items() if mm == m) <= self.stock(m))
-        solver.Add(sum(self.options[k]["cost"] * v for k, v in x.items()) <= self.budget)
-        for p in D.PLOTS:
-            solver.Add(sum(v / D.MATERIALS[m]["dose"] for (i, m), v in x.items() if i == p["id"])
-                       <= p["trees"])
-        small = {p["id"] for p in D.PLOTS if p["hectares"] <= D.SMALL_FARM_HA}
-        solver.Add(sum(v for (i, _), v in x.items() if i in small)
-                   >= D.SMALL_FARM_SHARE * sum(x.values()))
-        solver.Maximize(sum(self.options[k]["net"] * v for k, v in x.items()))
-        if solver.Solve() != pywraplp.Solver.OPTIMAL:
-            raise RuntimeError("no optimal plan")
-        self.plan = {k: v.solution_value() for k, v in x.items() if v.solution_value() > EPS}
-        self.first_come = self._first_come()
-
-    def _first_come(self):
-        """Same stock and budget, plots served in the order of their requests."""
-        left = {m: self.stock(m) for m in D.MATERIALS}
-        money, plan = self.budget, {}
-        for p in sorted(D.PLOTS, key=lambda p: p["request_order"]):
-            trees = p["trees"]
-            for m in self.compatible(p):
-                dose, cost = D.MATERIALS[m]["dose"], self.options[p["id"], m]["cost"]
-                t = min(trees * dose, left[m], money / cost)
-                if t > EPS:
-                    plan[p["id"], m] = t
-                    left[m] -= t
-                    money -= t * cost
-                    trees -= t / dose
-        return plan
+    def _link_waste(self, node, label, family, ready=False, **extra):
+        g, fam = self.g, D.FAMILIES.get(family)
+        g.add_node(node, type="waste", label=label, blocked=bool(fam and not fam["allowed"]), **extra)
+        if ready:
+            g.add_edge(node, "material:zarzis_multi_compost", rel="FOURNIT", material="zarzis_multi_compost")
+        elif fam["allowed"]:
+            g.add_edge(node, f"treatment:{fam['treatment']}", rel="NECESSITE", material=fam["material"])
+        else:
+            g.add_node(f"rule:{family}", type="rule", label=fam["rule"], detail=fam["reason"])
+            g.add_edge(node, f"rule:{family}", rel="BLOQUE_PAR")
 
     # ---------- waste ----------
     def add_waste(self, name, tonnes, family, ready=False):
         """The rules in FAMILIES decide. `family` is only a name."""
-        fam = D.FAMILIES.get(family, D.FAMILIES["unknown"])
-        node = f"waste:new{len(self.wastes) + 1}"
+        family = family if family in D.FAMILIES else "unknown"
+        fam, node = D.FAMILIES[family], f"waste:new{len(self.wastes) + 1}"
+        self._link_waste(node, name, family, ready, added=True)
         waste = {"node": node, "name": name, "tonnes": tonnes, "family": fam["label"]}
-        self.g.add_node(node, type="waste", label=name, added=True)
-        if ready:
-            material = "zarzis_multi_compost"
-            self.g.add_edge(node, f"material:{material}", rel="FOURNIT")
-            waste.update(accepted=True, output_tonnes=tonnes, months=0,
-                         message=f"Lot déjà composté : {fr(tonnes)} t disponibles tout de suite.")
-            path = [node, f"material:{material}", D.STUDY["id"]]
-        elif fam["allowed"]:
-            material, t = fam["material"], D.TREATMENTS[fam["treatment"]]
+        if ready or fam["allowed"]:
+            material = "zarzis_multi_compost" if ready else fam["material"]
+            t = {"yield": 1, "months": 0} if ready else D.TREATMENTS[fam["treatment"]]
             out = round(tonnes * t["yield"], 2)
-            self.g.add_edge(node, f"treatment:{fam['treatment']}", rel="NECESSITE")
-            waste.update(accepted=True, output_tonnes=out, months=t["months"],
-                         message=f"{t['label']} nécessaire : {fr(tonnes)} t brutes donnent environ "
-                                 f"{fr(out)} t, utilisables dans environ {t['months']} mois. "
-                                 "Le plan affiché les compte déjà.")
-            path = [node, f"treatment:{fam['treatment']}", f"material:{material}"]
+            self.collected[material] += out
+            soils = [self.g.nodes[s]["label"] for s in self.g.successors(f"material:{material}") if s.startswith("soil:")]
+            first = (f"Lot déjà composté : {fr(tonnes)} t disponibles tout de suite." if ready else
+                     f"{t['label']} nécessaire : {fr(tonnes)} t brutes donnent environ {fr(out)} t, "
+                     f"utilisables dans environ {t['months']} mois.")
+            waste.update(accepted=True, output_tonnes=out, months=t["months"], soils=soils,
+                         material=D.MATERIALS[material]["label"],
+                         trees=int(out / D.MATERIALS[material]["dose"] + 1e-6), message=first)
         else:
-            rule = f"rule:{family if family in D.FAMILIES else 'unknown'}"
-            self.g.add_node(rule, type="rule", label=fam["rule"])
-            self.g.add_edge(node, rule, rel="BLOQUE_PAR")
-            waste.update(accepted=False, output_tonnes=0, months=0,
-                         message=f"{fam['reason']} 0 t envoyée, le plan ne change pas.")
-            path = [node, rule]
-        if waste["accepted"]:
-            path += [s for s in self.g.successors(f"material:{material}") if s.startswith("soil:")]
-            self.added[material] += waste["output_tonnes"]
-            self.solve()
-        waste["path"] = path
+            waste.update(accepted=False, output_tonnes=0, months=0, soils=[], trees=0,
+                         message=f"{fam['reason']} 0 t envoyée.")
         self.wastes.append(waste)
         return waste
 
     # ---------- views ----------
-    def plot_view(self, p):
-        got = {m: t for (i, m), t in self.plan.items() if i == p["id"]}
-        covered = sum(t / D.MATERIALS[m]["dose"] for m, t in got.items())
-        risk = round(self.risk(p), 1)
-        status = ("covered" if covered >= p["trees"] - 1e-3 else "partial" if covered > 1e-3
-                  else "high" if risk >= 75 else "low")
-        options = {m: o for (i, m), o in self.options.items() if i == p["id"]}
-        in_stock = [m for m in options if self.stock(m) > EPS] or list(options)
-        heat, rain = self.climate(p)
-        # the material it mostly receives, otherwise the best one it could get
-        best = max(got, key=got.get) if got else max(in_stock, key=lambda m: options[m]["net"])
-        reason = ("served" if covered > 1e-3 else
-                  "cost_exceeds_benefit" if options[best]["net"] <= 0 else "others_first")
-        return {
-            **{k: p[k] for k in ("id", "farmer", "lat", "lon", "soil", "hectares", "trees")},
-            "soil_label": D.SOILS[p["soil"]]["label"], "km": road_km(p), "risk": risk,
-            "heat": heat, "rain_deficit": rain,
-            "soil_vulnerability": D.SOILS[p["soil"]]["vulnerability"],
-            "status": status, "reason": reason, "tonnes": round(sum(got.values()), 2),
-            "trees_covered": int(covered + 1e-3),
-            "received": [{"material": m, "label": D.MATERIALS[m]["label"], "tonnes": round(t, 2)}
-                         for m, t in got.items()],
-            "best": {"material": best, "label": D.MATERIALS[best]["label"],
-                     "benefit_tnd_t": round(options[best]["kg"] * D.OLIVE_PRICE),
-                     "cost_tnd_t": round(options[best]["cost"])},
-        }
-
-    def _summary(self, plan):
-        trees = {p["id"]: 0.0 for p in D.PLOTS}
-        for (i, m), t in plan.items():
-            trees[i] += t / D.MATERIALS[m]["dose"]
-        total = sum(plan.values())
-        small = {p["id"] for p in D.PLOTS if p["hectares"] <= D.SMALL_FARM_HA}
-        return {
-            "kg": round(sum(self.options[k]["kg"] * t for k, t in plan.items())),
-            "tonnes": round(total, 2),
-            "cost": round(sum(self.options[k]["cost"] * t for k, t in plan.items())),
-            "plots_full": sum(trees[p["id"]] >= p["trees"] - 1e-3 for p in D.PLOTS),
-            "small_share": round(100 * sum(t for (i, _), t in plan.items() if i in small) / total)
-            if total else 0,
-        }
-
-    def plot_path(self, plot_id):
-        """Nodes that explain one plot, from raw waste to the plot."""
-        plot = next(p for p in D.PLOTS if p["id"] == plot_id)
-        view = self.plot_view(plot)
-        mats = [r["material"] for r in view["received"]] or [view["best"]["material"]]
-        path = [f"plot:{plot_id}", f"soil:{plot['soil']}"]
-        for m in mats:
-            path.append(f"material:{m}")
-            for t in self.g.predecessors(f"material:{m}"):
-                path.append(t)
-                if t.startswith("treatment:"):
-                    path += [w for w in self.g.predecessors(t) if not self.g.nodes[w].get("added")]
-        return path
-
-    def graph_view(self):
-        """About 20 nodes: base knowledge, last 3 wastes, the plots being discussed."""
-        recent = [w["node"] for w in self.wastes[-3:]]
-        keep = [n for n, a in self.g.nodes(data=True)
-                if a["type"] in ("treatment", "material", "soil", "study")
-                or (a["type"] == "waste" and not a.get("added"))]
-        keep += recent
-        keep += {r for w in recent for r in self.g.successors(w) if r.startswith("rule:")}
-        plots = [f"plot:{i}" for i in self.focus]
-        served = {}
-        for (i, _), t in self.plan.items():
-            served[i] = served.get(i, 0) + t
-        for i in sorted(served, key=served.get, reverse=True):
-            if len(keep) + len(plots) >= 19:
-                break
-            if f"plot:{i}" not in plots:
-                plots.append(f"plot:{i}")
-        sub = self.g.subgraph(keep + plots)
-        views = {f"plot:{p['id']}": self.plot_view(p) for p in D.PLOTS if f"plot:{p['id']}" in plots}
-        nodes = []
-        for n, a in sub.nodes(data=True):
-            node = {"id": n, **a}
-            if n in views:
-                node.update(status=views[n]["status"], risk=views[n]["risk"], sub=views[n]["farmer"])
-            if a["type"] == "material":
-                node["sub"] = f"{fr(round(self.stock(n.split(':', 1)[1]), 2))} t"
-            nodes.append(node)
-        return {"nodes": nodes,
-                "links": [{"source": s, "target": t, **a} for s, t, a in sub.edges(data=True)]}
-
     def state(self):
         return {
-            "settings": {"budget": self.budget, "drought": self.drought,
-                         "fitoura_stock": self.base_stock["composted_fitoura"]},
-            "depot": D.DEPOT,
-            "plots": [self.plot_view(p) for p in D.PLOTS],
-            "materials": [{"id": m, "label": v["label"], "stock": round(self.stock(m), 2),
-                           "used": round(sum(t for (_, mm), t in self.plan.items() if mm == m), 2)}
-                          for m, v in D.MATERIALS.items()],
-            "optimised": self._summary(self.plan),
-            "first_come": self._summary(self.first_come),
-            "harvests": D.HARVESTS_COUNTED,
+            "settings": {"drought": self.drought, "slope": self.slope, "flow": self.flow},
+            "climate": self.climate(),
+            "farm": {"width": D.WIDTH, "height": D.HEIGHT, "road": self.road, "near": D.NEAR_ROAD,
+                     "high": D.HIGH_RISK},
+            "soils": [{"id": k, **v} for k, v in D.SOILS.items()],
+            "lots": [self.lot_view(i) for i in self.lots],
             "wastes": self.wastes,
-            "graph": self.graph_view(),
+            "graph": {"nodes": [{"id": n, **a} for n, a in self.g.nodes(data=True)],
+                      "links": [{"source": s, "target": t, **a} for s, t, a in self.g.edges(data=True)]},
         }
-
-
-def fr(n):
-    """French number: 2.5 -> 2,5 and 20.0 -> 20"""
-    return f"{n:g}".replace(".", ",")

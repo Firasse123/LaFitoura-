@@ -58,9 +58,10 @@ def explain(facts, language):
     style = ("en français simple" if language == "fr" else
              "en derja tunisienne écrite en lettres latines (3, 7, 9 permis seulement dans les mots)")
     text = _ask(
-        f"Explique {style}, en 3 phrases maximum, pourquoi la première parcelle est traitée ainsi "
-        "par rapport à la deuxième. Utilise uniquement ces données simulées. N'ajoute aucun nombre, "
-        "aucun calcul et aucune promesse : ce sont des estimations.\n"
+        f"Explique {style}, en 4 phrases maximum, pourquoi le risque de sécheresse de ces deux lots "
+        "d'une même ferme est différent. La chaleur et la pluie sont les mêmes partout : seuls le sol et "
+        "l'eau qui ruisselle de la route changent. Utilise uniquement ces données simulées. N'ajoute aucun "
+        "nombre, aucun calcul et aucune promesse : ce sont des estimations.\n"
         + json.dumps(facts, ensure_ascii=False))
     if text and numbers_ok(text, facts):
         return text, "gemini"
@@ -68,32 +69,50 @@ def explain(facts, language):
 
 
 def fixed_sentence(facts, language):
-    part = _fr if language == "fr" else _derja
-    return " ".join(part(p) for p in facts["plots"])
+    part, end = (_fr, _fr_end) if language == "fr" else (_derja, _derja_end)
+    return " ".join([*(part(p, facts["near_m"]) for p in facts["lots"]), end(*facts["lots"])])
 
 
-def _fr(p):
-    head = f"Parcelle {p['id']} ({p['farmer']}) : {p['soil_label'].lower()}, risque {fr(p['risk'])} sur 100."
-    if p["reason"] == "served":
-        mats = " et ".join(f"{fr(r['tonnes'])} t de {r['label'][0].lower() + r['label'][1:]}" for r in p["received"])
-        return f"{head} Elle reçoit {mats}, pour {p['trees_covered']} arbres sur {p['trees']}."
-    if p["reason"] == "cost_exceeds_benefit":
-        return (f"{head} Elle ne reçoit rien : une tonne y rapporterait environ "
-                f"{p['best']['benefit_tnd_t']} TND et coûterait {p['best']['cost_tnd_t']} TND.")
-    return f"{head} Elle ne reçoit rien pour l'instant : le stock et le budget sont plus utiles ailleurs."
+def _fr(p, near_m):
+    if p["risk"] is None:
+        return f"Lot {p['id']} : {p['soil_label'].lower()}, aucun arbre."
+    text = f"Lot {p['id']} : {p['soil_label'].lower()}, risque moyen {fr(p['risk'])} sur 100."
+    if p["near"]["count"] and p["far"]["count"]:
+        text += (f" Ses arbres à moins de {near_m} m de la route sont à {fr(p['near']['risk'])}, "
+                 f"les autres à {fr(p['far']['risk'])}.")
+    return text
+
+
+def _fr_end(a, b):
+    if a["risk"] is None or b["risk"] is None:
+        return "Plantez des arbres dans les deux lots pour les comparer."
+    cause = "du sol et de la route" if a["soil"] != b["soil"] else "seulement de la route, car le sol est le même"
+    if a["risk"] == b["risk"]:
+        return "Les deux lots ont le même risque."
+    first = a if a["risk"] > b["risk"] else b
+    return f"La chaleur et la pluie sont les mêmes : la différence vient {cause}. Le lot {first['id']} passe d'abord."
 
 
 # To be proofread by Ahmed or Firas.
-_SOIL_DERJA = {"sandy": "torba ramliya", "saline": "torba mel7a", "loamy": "torba tiniya"}
+_SOIL_DERJA = {"sandy": "torba ramliya", "saline": "torba mel7a", "loamy": "torba tiniya khfifa",
+               "clay": "torba tiniya", "limestone": "torba kalsiya"}
 
 
-def _derja(p):
-    head = (f"Parcelle {p['id']} mta3 {p['farmer']}: {_SOIL_DERJA[p['soil']]}, "
-            f"el khatar {fr(p['risk'])} men 100.")
-    if p["reason"] == "served":
-        mats = " w ".join(f"{fr(r['tonnes'])} t {r['label'][0].lower() + r['label'][1:]}" for r in p["received"])
-        return f"{head} Bech tekhou {mats}, ykaffi {p['trees_covered']} zitouna men {p['trees']}."
-    if p["reason"] == "cost_exceeds_benefit":
-        return (f"{head} Ma tekhou chay: ton wa7da tjib ta9rib {p['best']['benefit_tnd_t']} dinar "
-                f"w tetkallef {p['best']['cost_tnd_t']} dinar.")
-    return f"{head} Ma tekhou chay tawa: el stock wel budget yenf3ou akther fi blasa okhra."
+def _derja(p, near_m):
+    if p["risk"] is None:
+        return f"Lot {p['id']}: {_SOIL_DERJA[p['soil']]}, ma fihech zitoun."
+    text = f"Lot {p['id']}: {_SOIL_DERJA[p['soil']]}, el khatar {fr(p['risk'])} men 100."
+    if p["near"]["count"] and p["far"]["count"]:
+        text += (f" Ez-zitoun el 9rib lel kayes (a9al men {near_m} m) {fr(p['near']['risk'])}, "
+                 f"wel be9i {fr(p['far']['risk'])}.")
+    return text
+
+
+def _derja_end(a, b):
+    if a["risk"] is None or b["risk"] is None:
+        return "Azra3 zitoun fi zouz lots bech t9arnhom."
+    if a["risk"] == b["risk"]:
+        return "Ez-zouz lots 3andhom nafs el khatar."
+    cause = "et-torba wel kayes" if a["soil"] != b["soil"] else "el kayes barka, 5ater et-torba nafsha"
+    first = a if a["risk"] > b["risk"] else b
+    return f"Es-skhana wel mtar nafshom: el far9 men {cause}. Nebdew bel lot {first['id']}."
