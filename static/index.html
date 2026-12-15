@@ -262,7 +262,7 @@ const ORDER = ['study:zarzis', 'treatment:composting', 'treatment:pyrolysis', 't
   'material:zarzis_multi_compost', 'material:composted_fitoura', 'material:almond_shell_biochar', 'material:palm_mulch',
   'soil:loamy', 'soil:sandy', 'soil:saline'];
 const nodes = new Map();
-let links = [], lit = new Map(), litAt = 0, hover = null, W = 800, H = 400;
+let links = [], lit = new Map(), paths = { main: new Set(), other: new Set() }, litAt = 0, hover = null, W = 800, H = 400;
 const idOf = e => e.id || e;
 
 const G = ForceGraph()($('graph'))
@@ -321,14 +321,18 @@ function drawGraph() {
 function light(main, other = []) {
   lit = new Map(other.map(id => [id, 'other']));
   for (const id of main) lit.set(id, 'main');
+  paths = { main: new Set(main), other: new Set(other) };
   litAt = performance.now();
 }
+// A link is lit only when both ends belong to the same path
+const litLink = l => ['main', 'other'].find(k => paths[k].has(l.source.id) && paths[k].has(l.target.id));
 
 const ease = t => 1 - (1 - Math.min(1, Math.max(0, t))) ** 3;
 const reach = n => n.type === 'material' ? 21 : n.type === 'plot' ? 17 : 16;
 function curve(a, b) {
   const dir = b.x >= a.x ? 1 : -1, x0 = a.x + reach(a) * dir, x1 = b.x - reach(b) * dir, k = (x1 - x0) * .5;
-  return [x0, a.y, x0 + k, a.y, x1 - k, b.y, x1, b.y];
+  const lift = colOf(b) - colOf(a) > 1 ? 52 : 0;      // a ready batch passes above the treatment column
+  return [x0, a.y, x0 + k, a.y - lift, x1 - k, b.y - lift, x1, b.y];
 }
 function at(c, t) {
   const u = 1 - t, f = i => u ** 3 * c[i] + 3 * u * u * t * c[i + 2] + 3 * u * t * t * c[i + 4] + t ** 3 * c[i + 6];
@@ -349,8 +353,7 @@ function branch(c, pts, upTo, w0, w1, color) {
 function drawLink(l, c) {
   const a = l.source, b = l.target; if (a.x === undefined || b.x === undefined) return;
   const now = performance.now(), pts = curve(a, b), blocked = l.rel === 'BLOQUE_PAR';
-  const ka = lit.get(a.id), kb = lit.get(b.id), on = ka && kb;
-  const other = ka === 'other' || kb === 'other';
+  const on = litLink(l), other = on === 'other';
   const grow = ease((now - Math.max(a.born, b.born)) / 900);
   const w = l.uplift ? 2 + l.uplift * 14 : 3.4;
   c.globalAlpha = lit.size ? .5 : 1;
@@ -465,11 +468,11 @@ G.onRenderFramePost(c => {
   if (!lit.size || (!calm && performance.now() - litAt < 1000)) return;
   c.save(); c.font = '700 15px Bahnschrift, sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.lineJoin = 'round';
   for (const l of links) {
-    const ka = lit.get(l.source.id), kb = lit.get(l.target.id);
-    if (!l.uplift || !ka || !kb) continue;
+    const on = litLink(l);
+    if (!l.uplift || !on) continue;
     const p = at(curve(l.source, l.target), .5), t = `+${num(l.uplift * 100)} %`;
     c.lineWidth = 5; c.strokeStyle = '#2d1c3b'; c.strokeText(t, p[0], p[1] - 14);
-    c.fillStyle = ka === 'other' || kb === 'other' ? '#d9cde2' : '#f0c23c'; c.fillText(t, p[0], p[1] - 14);
+    c.fillStyle = on === 'other' ? '#d9cde2' : '#f0c23c'; c.fillText(t, p[0], p[1] - 14);
   }
   c.restore();
 });
