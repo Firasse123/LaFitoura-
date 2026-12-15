@@ -158,7 +158,7 @@ pomme pommes terre banane bananes datte dattes abricot abricots peche peches fig
 grenade grenades pasteque melon raisin raisins carotte carottes oignon oignons
 ble orge avoine amande amandes noix pistache pistaches mouton moutons vache vaches
 cheval chevaux poule poules volaille lapin lapins chevre brebis jardin cuisine maison ferme huilerie
-taille arbre arbres agneau cafeteria marche bois
+taille arbre arbres agneau cafeteria marche bois fibre fibres
 """.split())
 
 # Wastes shown in the complete graph: label, family
