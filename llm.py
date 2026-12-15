@@ -75,7 +75,7 @@ def fixed_sentence(facts, language):
 def _fr(p):
     head = f"Parcelle {p['id']} ({p['farmer']}) : {p['soil_label'].lower()}, risque {fr(p['risk'])} sur 100."
     if p["reason"] == "served":
-        mats = " et ".join(f"{fr(r['tonnes'])} t de {r['label'].lower()}" for r in p["received"])
+        mats = " et ".join(f"{fr(r['tonnes'])} t de {r['label'][0].lower() + r['label'][1:]}" for r in p["received"])
         return f"{head} Elle reçoit {mats}, pour {p['trees_covered']} arbres sur {p['trees']}."
     if p["reason"] == "cost_exceeds_benefit":
         return (f"{head} Elle ne reçoit rien : une tonne y rapporterait environ "
@@ -91,7 +91,7 @@ def _derja(p):
     head = (f"Parcelle {p['id']} mta3 {p['farmer']}: {_SOIL_DERJA[p['soil']]}, "
             f"el khatar {fr(p['risk'])} men 100.")
     if p["reason"] == "served":
-        mats = " w ".join(f"{fr(r['tonnes'])} t {r['label'].lower()}" for r in p["received"])
+        mats = " w ".join(f"{fr(r['tonnes'])} t {r['label'][0].lower() + r['label'][1:]}" for r in p["received"])
         return f"{head} Bech tekhou {mats}, ykaffi {p['trees_covered']} zitouna men {p['trees']}."
     if p["reason"] == "cost_exceeds_benefit":
         return (f"{head} Ma tekhou chay: ton wa7da tjib ta9rib {p['best']['benefit_tnd_t']} dinar "
