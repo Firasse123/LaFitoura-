@@ -17,30 +17,26 @@
       <ul><li>Deux ans après, les olives étaient environ 40 % plus lourdes.</li><li>Les rameaux étaient environ 15 % plus longs.</li><li>L'humidité différait en profondeur, pas nettement en surface.</li></ul></section>
     <section class="panel" style="--c:var(--amber)"><h2>Ce qui est simulé</h2>
       <p style="margin-top:.6rem">Nous avons inventé ces valeurs pour montrer la méthode.</p>
-      <ul><li>Les 30 parcelles et leurs agriculteurs.</li><li>La chaleur, le manque de pluie, les stocks, les prix et les coûts.</li><li>Le gain de toutes les matières sauf le compost de Zarzis, dont la valeur s'inspire de l'étude.</li></ul></section>
+      <ul><li>La ferme, ses 8 lots, ses arbres et sa route.</li><li>La chaleur, le manque de pluie et la nature des sols.</li><li>Le gain de toutes les matières sauf le compost de Zarzis, dont la valeur s'inspire de l'étude.</li></ul></section>
   </div>
 
   <section class="section prose"><h2>1. Le risque</h2>
-    <div class="formula">risque = 0,40 × chaleur + 0,35 × manque de pluie + 0,25 × fragilité du sol</div>
-    <p>Les poids sont nos hypothèses, pas des valeurs publiées. Le score compare des parcelles entre elles ; il ne prédit pas la météo.</p></section>
-  <section class="section prose"><h2>2. Le gain d'une tonne</h2>
-    <div class="formula">olives gagnées = récolte par arbre × gain de la matière × risque ÷ 100 × 3 récoltes ÷ dose par arbre</div>
-    <div class="formula">gain net = olives gagnées × prix − (matière + transport + épandage)</div>
-    <p>Une parcelle peu menacée gagne peu. Si la tonne coûte plus qu'elle ne rapporte, la parcelle ne reçoit rien.</p></section>
-  <section class="section prose"><h2>3. Le partage</h2>
-    <p>Un programme linéaire cherche le plus grand gain net total. Il respecte le stock, le budget, le nombre d'arbres et une part d'au moins 35 % pour les fermes de 3 ha ou moins.</p>
-    <p>Pour comparer, nous servons aussi les parcelles dans l'ordre des demandes, avec le même stock et le même budget. Cet ordre simulé est un tirage typique : son résultat est la médiane de 2 000 ordres au hasard.</p></section>
-  <section class="section prose"><h2>4. L'eau arbre par arbre</h2>
-    <div class="formula">eau reçue = pluie du champ + ruissellement de la route</div>
-    <p>La pluie est la même dans tout le champ. Le ruissellement baisse avec la distance à la route et dépend de la pente. La page Zone est une simulation : aucun satellite n'est utilisé aujourd'hui. Ses constantes sont nos hypothèses.</p>
-    <p>Les images Sentinel-2, avec des pixels de 10 à 20 m, pourraient ensuite montrer les zones sèches d'un champ réel, pas la soif exacte de chaque arbre.</p></section>
-  <section class="section prose"><h2>5. Le rôle de l'IA</h2>
+    <div class="formula">risque d'un arbre = 0,40 × chaleur + 0,35 × manque d'eau + 0,25 × fragilité du sol</div>
+    <p>Le risque d'un lot est la moyenne de ses arbres. Les poids et la fragilité des sols sont nos hypothèses, pas des valeurs publiées. Le score compare des arbres et des lots ; il ne prédit pas la météo.</p></section>
+  <section class="section prose"><h2>2. L'eau de la route</h2>
+    <div class="formula">manque d'eau d'un arbre = manque de pluie − ruissellement de la route</div>
+    <p>La pluie est la même dans toute la ferme. La route n'absorbe pas l'eau : une partie ruisselle vers les arbres voisins. L'effet baisse avec la distance et dépend de la pente. Sa force et sa portée sont nos hypothèses.</p>
+    <p>C'est une simulation : aucun satellite n'est utilisé aujourd'hui. Les images Sentinel-2, avec des pixels de 10 à 20 m, pourraient montrer les zones sèches d'une vraie ferme, pas la soif exacte de chaque arbre.</p></section>
+  <section class="section prose"><h2>3. Le lien entre déchets et sols</h2>
+    <p>Chaque déchet a un traitement, qui donne une matière. Une matière est proposée pour un sol seulement si le graphe contient ce lien. Le compost de Zarzis contient des algues, qui peuvent apporter du sel : il n'est donc pas relié au sol salin.</p>
+    <p>Les gains affichés sont des hypothèses, sauf celui du compost de Zarzis sur sol sableux, inspiré de l'étude. Il porte sur le poids des olives, pas sur la récolte totale.</p></section>
+  <section class="section prose"><h2>4. Le rôle de l'IA</h2>
     <p>Elle peut proposer la famille d'un déchet inconnu et rédiger une explication. Elle ne décide jamais qu'un déchet est sûr. Si elle écrit un nombre absent de nos données, sa réponse est remplacée par une phrase fixe.</p></section>
   <section class="section prose"><h2>Avant un usage réel</h2>
     <div class="cols3" style="margin-top:1rem">
-      <div class="panel"><h3>Valider</h3><p>Un agronome doit revoir les poids, les doses et les gains.</p></div>
+      <div class="panel"><h3>Valider</h3><p>Un agronome doit revoir les poids, les sols, les doses et les gains.</p></div>
       <div class="panel"><h3>Mesurer</h3><p>Remplacer les valeurs simulées par des relevés de terrain et des données météo.</p></div>
-      <div class="panel"><h3>Essayer</h3><p>Tester chaque matière sur quelques parcelles, avec des parcelles témoins.</p></div>
+      <div class="panel"><h3>Essayer</h3><p>Tester chaque matière sur quelques arbres, avec des arbres témoins.</p></div>
     </div></section>
 </main>
 <script type="module">

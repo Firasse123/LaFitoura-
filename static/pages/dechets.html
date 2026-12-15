@@ -23,7 +23,7 @@
 
   <section class="section">
     <h2>Son chemin dans le graphe</h2>
-    <p class="lede">Un déchet accepté rejoint un traitement, puis une matière. Un déchet bloqué s'arrête net devant une règle.</p>
+    <p class="lede" id="path-x">&nbsp;</p>
     <div class="stage"><div class="graph" id="graph"></div></div>
   </section>
 
@@ -31,7 +31,7 @@
     <h2>Comment nous décidons</h2>
     <ol class="steps">
       <li><h3>Le danger d'abord</h3><p>Margine brute, sel, huile, plastique : si un mot dangereux apparaît, le déchet est bloqué.</p></li>
-      <li><h3>Les déchets connus</h3><p>Grignons, coques, palmes, fumier, végétaux : chacun a son traitement.</p></li>
+      <li><h3>Les déchets connus</h3><p>Grignons, coques, palmes, bois, fumier, végétaux : chacun a son traitement.</p></li>
       <li><h3>L'IA propose une famille</h3><p>Seulement si le nom est inconnu. Les règles gardent le dernier mot.</p></li>
       <li><h3>Le doute bloque</h3><p>Toujours inconnu ? Analyse en laboratoire requise, et 0 tonne envoyée.</p></li>
     </ol>
@@ -45,16 +45,16 @@
 <script src="/static/vendor/force-graph.min.js"></script>
 <script type="module">
 import { $, num, el, api, guard, start } from '/static/js/common.js';
-import { createGraph } from '/static/js/graph.js';
+import { createMini, forSoils, forWaste } from '/static/js/graph.js';
 const WELCOME = ['Utile ou dangereux ?', 'Écrivez un déchet, ou choisissez un exemple. Des règles fixes décident. L\'IA peut seulement proposer une famille.'];
-const graph = createGraph($('graph'), { onNode(n, near) { graph.light(near); } });
+const graph = createMini($('graph'), { onNode(n) { if (n.type === 'lot') location.href = '/risque?lot=' + n.id.split(':')[1]; } });
 window.dawraGraph = graph;
 function verdict(w) {
   const box = $('verdict'), mass = $('v-mass');
   box.style.setProperty('--c', w ? w.accepted ? 'var(--moss-deep)' : 'var(--ember)' : ''); box.style.setProperty('--bg', w ? w.accepted ? '#e9f2e6' : '#fbe9e4' : '');
   $('v-title').textContent = w ? w.accepted ? `Accepté : ${w.name}` : `Bloqué : ${w.name}` : WELCOME[0];
   $('v-title').style.overflowWrap = 'anywhere';
-  $('v-text').textContent = w ? w.message : WELCOME[1];
+  $('v-text').textContent = w ? w.accepted ? `${w.message} De quoi couvrir environ ${w.trees} arbre${w.trees > 1 ? 's' : ''}.` : w.message : WELCOME[1];
   mass.hidden = !w?.accepted;
   if (w?.accepted) {
     mass.replaceChildren(el('span', { textContent: w.months ? `${num(w.tonnes)} t brutes` : `${num(w.tonnes)} t prêtes` }));
@@ -63,13 +63,13 @@ function verdict(w) {
   }
 }
 const paint = start((S, reset) => {
-  graph.update(S);
   $('history').hidden = !S.wastes.length;
   $('log').replaceChildren(...[...S.wastes].reverse().map(w => el('li', {},
     el('span', { className: 'dot', style: { '--c': w.accepted ? 'var(--moss)' : 'var(--ember)' } }), el('b', { textContent: w.name }),
     el('span', { textContent: w.accepted ? 'Accepté' : 'Bloqué' }), el('span', { textContent: w.accepted ? `${num(w.output_tonnes)} t utiles` : '0 t' }))));
   const last = S.wastes.at(-1);
-  verdict(last); graph.light(last?.path ?? []);
+  verdict(last); graph.show(last ? forWaste(S.graph, last.node) : forSoils(S.graph, ['soil:sandy'], 2));
+  $('path-x').textContent = last ? last.accepted ? `Il peut aider : ${last.soils.join(', ').toLowerCase()}.` : 'Il s\'arrête net devant une règle et n\'atteint aucun sol.' : 'Exemple avec le sol sableux. Votre déchet prendra sa place ici.';
   if (reset) { $('name').value = ''; $('tonnes').value = 4; }
 });
 const send = guard(async (name, ready) => {

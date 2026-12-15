@@ -2,87 +2,272 @@
 <html lang="fr">
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Risque de sécheresse, DAWRA</title>
-<link rel="icon" href="data:,"><link rel="stylesheet" href="/static/vendor/leaflet.css"><link rel="stylesheet" href="/static/css/app.css">
+<title>Risque par lots, DAWRA</title>
+<link rel="icon" href="data:,"><link rel="stylesheet" href="/static/css/app.css">
 </head>
 <body>
-<main class="page">
+<main class="page farm-page">
   <div class="head">
-    <h1>Quelles parcelles ont le plus soif ?</h1>
-    <p class="lede">Un score de 0 à 100 par parcelle. À partir de 75, elle passe en rouge. Cliquez sur une parcelle pour voir son calcul.</p>
+    <h1>Quels lots ont le plus soif ?</h1>
+    <p class="lede" id="lede">Une seule ferme, la même pluie partout. Le sol change d'un lot à l'autre, et la route envoie de l'eau à ses voisins. Cliquez sur un lot pour voir ses arbres.</p>
   </div>
-  <div class="bench">
-    <div class="map-card"><div class="map" id="map"></div>
-      <div class="legend"><span style="--c:var(--ember)">Risque 75 ou plus</span><span style="--c:var(--amber)">Risque plus faible</span></div></div>
-    <section class="panel" aria-live="polite">
-      <h2 id="name">&nbsp;</h2><p class="note" id="place">&nbsp;</p>
-      <div class="score"><b id="score">0</b><div><h3 id="level">&nbsp;</h3><p class="note">sur 100</p></div></div>
-      <div class="stack" aria-hidden="true"><i id="s-heat" style="background:var(--ember)"></i><i id="s-rain" style="background:var(--lake)"></i><i id="s-soil" style="background:#a97a45"></i></div>
-      <ul class="parts">
-        <li style="--c:var(--ember)"><span>Chaleur<small id="d-heat"></small></span><b id="v-heat"></b></li>
-        <li style="--c:var(--lake)"><span>Manque de pluie<small id="d-rain"></small></span><b id="v-rain"></b></li>
-        <li style="--c:#a97a45"><span>Fragilité du sol<small id="d-soil"></small></span><b id="v-soil"></b></li>
-      </ul>
-      <p class="total"><span>Risque total</span><span id="sum"></span></p>
-      <div class="tools" style="margin:1rem 0 0"><a class="primary" id="why" href="/graphe">Pourquoi ce choix ?</a><a class="ghost" id="zone" href="/zone">Voir arbre par arbre</a><button class="ghost" id="drought" aria-pressed="false">Simuler une sécheresse</button></div>
-    </section>
+  <div class="farm">
+    <div class="land" id="land">
+      <svg id="svg" viewBox="0 0 400 230" role="group" aria-label="Plan simulé de la ferme">
+        <defs>
+          <pattern id="p-sandy" width="9" height="9" patternUnits="userSpaceOnUse"><g fill="#a87b2f" opacity=".45"><circle cx="2" cy="2" r=".55"/><circle cx="6.5" cy="5" r=".45"/><circle cx="3" cy="7.5" r=".5"/></g></pattern>
+          <pattern id="p-loamy" width="10" height="6" patternUnits="userSpaceOnUse"><path d="M0 3q2.5-1.6 5 0t5 0" fill="none" stroke="#4f301e" stroke-width=".5" opacity=".5"/></pattern>
+          <pattern id="p-saline" width="11" height="11" patternUnits="userSpaceOnUse"><path d="M3 1.5v3M1.5 3h3M8.5 7v3M7 8.500h3" stroke="#fff" stroke-width=".7"/></pattern>
+          <pattern id="p-clay" width="16" height="14" patternUnits="userSpaceOnUse"><path d="M0 5l5 2 3-5 6 3 2-2M5 7l1 7M14 5l-3 6" fill="none" stroke="#7c3a22" stroke-width=".5" opacity=".6"/></pattern>
+          <pattern id="p-limestone" width="14" height="12" patternUnits="userSpaceOnUse"><g fill="#fff" opacity=".75"><path d="M2 3l2.500-1 1.500 1.600-1.500 1.500-2.200-.5zM9 8l2-1 1.600 1.400-1.200 1.500-2-.5z"/></g></pattern>
+        </defs>
+        <g id="lots"></g>
+        <line id="road" stroke="#6a706e" stroke-width="8" stroke-linecap="square"/><line id="mark" stroke="#fff" stroke-width=".7" stroke-dasharray="5 5"/>
+        <g id="run"></g><g id="tags"></g>
+        <circle class="grip" id="g0" r="5" tabindex="0" role="button" aria-label="Déplacer le premier bout de la route"/>
+        <circle class="grip" id="g1" r="5" tabindex="0" role="button" aria-label="Déplacer le deuxième bout de la route"/>
+      </svg>
+      <button class="ghost back" id="back" hidden>Toute la ferme</button>
+    </div>
+    <aside class="panel side" id="side" aria-live="polite"></aside>
+  </div>
+  <div class="knobs">
+    <div class="key"><span><i class="dot" style="--c:var(--ember)"></i>Risque 75 ou plus</span><span><i class="dot" style="--c:var(--amber)"></i>65 à 75</span><span><i class="dot" style="--c:var(--moss)"></i>Moins de 65</span></div>
+    <button class="ghost" id="drought" aria-pressed="false" style="margin-left:auto">Simuler une sécheresse</button>
+    <label>Pente <input type="range" id="slope" min="0" max="10" step="1"><b id="slope-out"></b></label>
+    <div><label id="flow-l" style="margin-right:.5rem">L'eau coule vers</label><div class="seg" id="flow" role="group" aria-labelledby="flow-l"><button type="button" data-d="90">Le bas</button><button type="button" data-d="270">Le haut</button></div></div>
   </div>
 
   <section class="section">
-    <h2>Les 30 parcelles, de la plus menacée à la moins menacée</h2>
-    <p class="lede" id="summary">&nbsp;</p>
-    <div class="panel"><div class="ranks" id="ranks" role="group" aria-label="Classement des parcelles"></div></div>
+    <h2>Chaque arbre de chaque lot</h2>
+    <p class="lede">Un point est un arbre. Entre deux lots, l'écart vient surtout du sol. Dans un même lot, il vient de la distance à la route.</p>
+    <div class="panel" style="overflow-x:auto"><div class="key" style="margin-bottom:.6rem"><span><i class="dot" style="--c:var(--lake)"></i>À 15 m ou moins de la route</span><span><i class="dot" style="--c:#b98a4a"></i>Plus loin</span><span><i class="dot" style="--c:var(--ink);border-radius:2px;width:.25rem"></i>Moyenne du lot</span></div>
+      <svg class="strip" id="strip" viewBox="0 0 1200 400" role="img" aria-label="Risque de chaque arbre, par lot"></svg></div>
   </section>
 
   <section class="section">
-    <h2>Comment le score est calculé</h2>
-    <p class="lede">Trois notes de 0 à 100, additionnées selon leur poids. Ces poids sont nos hypothèses : un agronome doit les valider.</p>
+    <h2>Comparer deux lots</h2>
+    <form class="question" id="ask" style="margin-top:1rem"><span>Pourquoi le</span><select id="a" aria-label="Premier lot"></select><span>et pas le</span><select id="b" aria-label="Deuxième lot"></select><span>?</span><button class="primary" id="go">Expliquer</button>
+      <div class="seg" role="group" aria-label="Langue"><button type="button" data-lang="fr" aria-pressed="true">Français</button><button type="button" data-lang="derja" aria-pressed="false">Derja</button></div></form>
+    <div class="panel answer" id="answer" aria-live="polite" hidden><p id="answer-t"></p></div>
+  </section>
+
+  <section class="section">
+    <h2>Comment le risque est calculé</h2>
+    <p class="lede">Trois notes de 0 à 100, additionnées selon leur poids, pour chaque arbre. Ces poids sont nos hypothèses : un agronome doit les valider.</p>
     <div class="cols3">
-      <div class="panel weight" style="--c:var(--ember)"><b>40 %</b><h3>Chaleur</h3><p>Plus il fait chaud, plus l'arbre et le sol perdent d'eau.</p></div>
-      <div class="panel weight" style="--c:var(--lake)"><b>35 %</b><h3>Manque de pluie</h3><p>L'écart entre la pluie attendue et la pluie reçue.</p></div>
-      <div class="panel weight" style="--c:#8f6231"><b>25 %</b><h3>Fragilité du sol</h3><p>Sableux 90, salin 75, limoneux 30. Le sable garde mal l'eau.</p></div>
+      <div class="panel weight" style="--c:var(--ember)"><b>40 %</b><h3>Chaleur</h3><p>La même pour toute la ferme.</p></div>
+      <div class="panel weight" style="--c:var(--lake)"><b>35 %</b><h3>Manque d'eau</h3><p>La pluie est la même partout. L'eau qui ruisselle de la route réduit le manque des arbres voisins.</p></div>
+      <div class="panel weight" style="--c:#8f6231"><b>25 %</b><h3>Fragilité du sol</h3><p id="soil-notes"></p></div>
     </div>
+    <p class="note" style="margin-top:1rem">Simulation : aucune donnée satellite n'est utilisée aujourd'hui. Demain, les images Sentinel-2 pourraient montrer les zones sèches d'une vraie ferme, par carrés de 10 à 20 m.</p>
   </section>
 </main>
-<script src="/static/vendor/leaflet.js"></script>
 <script type="module">
-import { $, num, one, el, count, riskColor, start, droughtButton, setDrought } from '/static/js/common.js';
-import { createMap } from '/static/js/map.js';
-let S, id = +new URLSearchParams(location.search).get('p') || 12;
-const map = createMap($('map'), { mode: 'risk', onPick: i => { id = i; detail(); } });
-function detail() {
-  const p = S.plots.find(x => x.id === id) || S.plots[11];
-  $('name').textContent = `Parcelle ${p.id}, ${p.farmer}`;
-  $('place').textContent = `${p.soil_label}, ${num(p.hectares)} ha, ${p.trees} arbres à traiter, à ${num(p.km)} km du dépôt`;
-  $('score').textContent = num(p.risk); $('score').style.setProperty('--c', riskColor(p));
-  $('level').textContent = p.risk >= 75 ? 'Risque élevé' : 'Risque plus faible';
-  for (const [key, w, v] of [['heat', .4, p.heat], ['rain', .35, p.rain_deficit], ['soil', .25, p.soil_vulnerability]]) {
-    $('s-' + key).style.width = w * v + '%';
-    $('v-' + key).textContent = num(w * v);
-    $('d-' + key).textContent = `note ${num(v)} × ${w * 100} %`;
-  }
-  $('sum').textContent = `${num(p.risk)} sur 100`;
-  $('why').href = `/graphe?a=${p.id}`; $('zone').href = `/zone?p=${p.id}`;
-  map.update(S, [p.id]);
-  for (const b of $('ranks').children) b.setAttribute('aria-pressed', +b.dataset.id === p.id);
+import { $, num, el, api, guard, toast, start, riskColor, calm, droughtButton, setDrought } from '/static/js/common.js';
+import { SOIL } from '/static/js/graph.js';
+const NS = 'http://www.w3.org/2000/svg';
+const svgEl = (t, a = {}, text) => { const e = document.createElementNS(NS, t); for (const k in a) e.setAttribute(k, a[k]); if (text !== undefined) e.textContent = text; return e; };
+const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+let S, open = null, picked = null, lang = 'fr', asked = false;
+const lot = id => S.lots.find(l => l.id === id);
+const soilName = l => l.soil_label.replace('Sol ', '');
+const pathOf = l => 'M' + l.corners.map(c => c.join(' ')).join('L') + 'Z';
+
+/* ---------- changes go to the server; only the latest one counts ---------- */
+let busy = false, pending = null;
+async function send(change) {
+  pending = { ...pending, ...change };
+  if (busy) return;
+  busy = true;
+  try { while (pending) { const body = pending; pending = null; const s = await api('settings', body); if (!pending) paint(s); } }
+  catch (e) { pending = null; toast(e.message); paint(await api('state')); } finally { busy = false; }
 }
-const paint = start((state, reset) => {
-  S = state; if (reset) id = 12;
-  setDrought($('drought'), S);
-  const high = S.plots.filter(p => p.risk >= 75).length;
-  $('summary').textContent = `${high} parcelles sur ${S.plots.length} ont un risque de 75 ou plus${S.settings.drought ? ' pendant la sécheresse simulée' : ''}.`;
-  const sorted = [...S.plots].sort((a, b) => b.risk - a.risk), box = $('ranks');
-  if (!box.children.length) sorted.forEach(() => box.append(el('button', { type: 'button' }, el('em', { style: { 'font-style': 'normal' } }), el('i', { style: { height: '0' } }), el('span'))));
-  sorted.forEach((p, i) => {
-    const b = box.children[i], [v, bar, n] = b.children;
-    b.dataset.id = p.id; b.title = `Parcelle ${p.id}, ${p.farmer}`; b.setAttribute('aria-label', `Parcelle ${p.id}, ${p.farmer}, risque ${num(p.risk)}`);
-    b.onclick = () => { id = p.id; detail(); };
-    v.textContent = Math.round(p.risk); v.style.color = 'var(--ink)'; n.textContent = p.id; bar.style.setProperty('--c', riskColor(p));
-    requestAnimationFrame(() => { bar.style.height = p.risk * .75 + '%'; });
+const sendTrees = () => send({ lot_id: open, trees: lot(open).trees.map(t => [t.x, t.y]) });
+
+/* ---------- farm drawing ---------- */
+function drawFarm() {
+  const box = $('lots');
+  if (!box.children.length) for (const l of S.lots) {
+    const g = svgEl('g', { class: 'lot', tabindex: 0, role: 'button' }); g.dataset.id = l.id;
+    g.append(svgEl('path', { class: 'ground', d: pathOf(l) }), svgEl('path', { class: 'pattern', d: pathOf(l) }), svgEl('g', { class: 'trees' }));
+    g.addEventListener('click', e => { if (!e.target.closest('.tree')) clickLot(l.id, e); });
+    g.addEventListener('keydown', e => { if (e.target === g && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); zoom(l.id); } });
+    box.append(g);
+    const t = svgEl('g', { class: 'tag-lot' }); t.append(svgEl('rect', { rx: 8.5, height: 17, y: -8.500 }), svgEl('text', { y: -.6 }), svgEl('text', { class: 'soil', y: 5.8 })); $('tags').append(t);
+  }
+  S.lots.forEach((l, i) => {
+    const g = box.children[i];
+    g.classList.toggle('open', l.id === open);
+    g.children[0].setAttribute('fill', SOIL['soil:' + l.soil][1]); g.children[1].setAttribute('fill', `url(#p-${l.soil})`);
+    g.setAttribute('aria-label', `Lot ${l.id}, ${l.soil_label}, risque ${l.risk === null ? 'inconnu' : num(l.risk)}`);
+    drawTrees(l, g.children[2]);
+    const t = $('tags').children[i], [rect, a, b] = t.children, cx = l.corners.reduce((s, c) => s + c[0], 0) / 4, cy = l.corners.reduce((s, c) => s + c[1], 0) / 4;
+    a.textContent = `Lot ${l.id} : ${l.risk === null ? 'vide' : num(l.risk)}`; b.textContent = soilName(l);
+    rect.setAttribute('width', 46); rect.setAttribute('x', -23); rect.setAttribute('fill', l.risk === null ? '#4b6660' : riskColor(l.risk)); t.setAttribute('transform', `translate(${cx} ${cy})`);
   });
-  detail();
+  drawRoad();
+}
+function drawRoad() {
+  const r = S.farm.road;
+  for (const id of ['road', 'mark']) ['x1', 'y1', 'x2', 'y2'].forEach((k, i) => $(id).setAttribute(k, r[i]));
+  for (const i of [0, 1]) { $('g' + i).setAttribute('cx', clamp(r[2 * i], 8, S.farm.width - 8)); $('g' + i).setAttribute('cy', clamp(r[2 * i + 1], 8, S.farm.height - 8)); }
+  const a = S.settings.flow * Math.PI / 180, long = 5 + S.settings.slope * 1.6;
+  $('run').replaceChildren(...(S.settings.slope ? Array.from({ length: 27 }, (_, i) => {
+    const t = (i + .5) / 27, x = r[0] + (r[2] - r[0]) * t + Math.cos(a) * 4, y = r[1] + (r[3] - r[1]) * t + Math.sin(a) * 4;
+    return svgEl('line', { class: 'runoff', x1: x, y1: y, x2: x + Math.cos(a) * long, y2: y + Math.sin(a) * long });
+  }) : []));
+}
+function drawTrees(l, box) {
+  while (box.children.length > l.trees.length) box.lastChild.remove();
+  while (box.children.length < l.trees.length) {
+    const i = box.children.length, c = svgEl('circle', { class: 'tree', r: 4.1, role: 'button' });
+    c.addEventListener('pointerdown', e => { if (open === l.id) drag(e, c, (x, y) => { Object.assign(lot(open).trees[i], { x, y }); drawTrees(lot(open), box); sendTrees(); }, () => { picked = i; drawTrees(lot(open), box); panel(); }); });
+    c.addEventListener('focus', () => { if (open === l.id && picked !== i) { picked = i; drawTrees(lot(open), box); panel(); } });
+    c.addEventListener('keydown', e => key(e, lot(open)?.trees[i], (x, y) => { Object.assign(lot(open).trees[i], { x, y }); drawTrees(lot(open), box); sendTrees(); }, () => removeTree(i)));
+    box.append(c);
+  }
+  l.trees.forEach((t, i) => {
+    const c = box.children[i]; c.setAttribute('cx', t.x); c.setAttribute('cy', t.y);
+    c.style.fill = t.risk === undefined ? 'var(--soft)' : riskColor(t.risk);
+    c.classList.toggle('on', open === l.id && picked === i);
+    if (open === l.id) c.setAttribute('tabindex', 0); else c.removeAttribute('tabindex');
+    c.setAttribute('aria-label', `Arbre ${i + 1} du lot ${l.id}, risque ${num(t.risk ?? 0)}`);
+  });
+}
+
+/* ---------- zoom on a lot ---------- */
+let view = [0, 0, 400, 230], anim = 0;
+function look(to) {
+  const from = view, t0 = performance.now(), me = ++anim;
+  (function step() {
+    if (me !== anim) return;
+    const k = calm ? 1 : 1 - (1 - Math.min(1, (performance.now() - t0) / 650)) ** 3;
+    view = from.map((v, i) => v + (to[i] - v) * k); $('svg').setAttribute('viewBox', view.join(' '));
+    if (k < 1) requestAnimationFrame(step);
+  })();
+}
+function zoom(id) {
+  open = id; picked = null; $('land').classList.toggle('zoomed', !!id); $('back').hidden = !id;
+  if (id) { const c = lot(id).corners, xs = c.map(p => p[0]), ys = c.map(p => p[1]), x = Math.min(...xs), y = Math.min(...ys); look([x - 9, y - 12, Math.max(...xs) - x + 18, Math.max(...ys) - y + 24]); }
+  else look([0, 0, S.farm.width, S.farm.height]);
+  drawFarm(); panel();
+}
+function point(e) {
+  const p = new DOMPoint(e.clientX, e.clientY).matrixTransform($('svg').getScreenCTM().inverse());
+  return [clamp(+p.x.toFixed(1), 0, S.farm.width), clamp(+p.y.toFixed(1), 0, S.farm.height)];
+}
+function inside([x, y], poly) {
+  let ok = false;
+  for (let i = 0, j = 3; i < 4; j = i++) { const [a, b] = poly[i], [c, d] = poly[j]; if (b > y !== d > y && x < (c - a) * (y - b) / (d - b) + a) ok = !ok; }
+  return ok;
+}
+function clickLot(id, e) {
+  if (open !== id) return zoom(id);
+  const l = lot(id), p = point(e);
+  if (l.trees.length >= 60) return toast('60 arbres au maximum par lot.');
+  l.trees.push({ x: p[0], y: p[1] }); picked = l.trees.length - 1; drawFarm(); sendTrees();
+}
+function removeTree(i) { lot(open).trees.splice(i, 1); picked = null; drawFarm(); sendTrees(); }
+function drag(e, node, move, down) {
+  if (e.button) return;
+  e.stopPropagation(); node.setPointerCapture(e.pointerId); down?.();
+  const from = [e.clientX, e.clientY]; let moved = false;
+  const on = ev => {
+    if (!(moved ||= Math.hypot(ev.clientX - from[0], ev.clientY - from[1]) > 4)) return;
+    const p = point(ev); if (!open || inside(p, lot(open).corners)) move(...p);        // a tree stays in its lot
+  };
+  const off = () => { node.removeEventListener('pointermove', on); node.removeEventListener('pointerup', off); node.removeEventListener('pointercancel', off); };
+  node.addEventListener('pointermove', on); node.addEventListener('pointerup', off); node.addEventListener('pointercancel', off);
+}
+function key(e, p, move, del) {
+  const d = { ArrowLeft: [-3, 0], ArrowRight: [3, 0], ArrowUp: [0, -3], ArrowDown: [0, 3] }[e.key];
+  if (d && p) { e.preventDefault(); const q = [clamp(p.x + d[0], 0, S.farm.width), clamp(p.y + d[1], 0, S.farm.height)]; if (!open || inside(q, lot(open).corners)) move(...q); }
+  else if (del && (e.key === 'Delete' || e.key === 'Backspace')) { e.preventDefault(); del(); }
+}
+for (const i of [0, 1]) {
+  const move = (x, y) => { S.farm.road[2 * i] = x; S.farm.road[2 * i + 1] = y; drawRoad(); send({ road: S.farm.road }); };
+  $('g' + i).addEventListener('pointerdown', e => drag(e, $('g' + i), move));
+  $('g' + i).addEventListener('keydown', e => key(e, { x: S.farm.road[2 * i], y: S.farm.road[2 * i + 1] }, move));
+}
+$('back').addEventListener('click', () => zoom(null));
+addEventListener('keydown', e => { if (e.key === 'Escape' && open) zoom(null); });
+
+/* ---------- side panel ---------- */
+const bar = (v, color) => el('div', { className: 'track' }, el('i', { style: { width: (v || 0) + '%', '--c': color, transition: 'none' } }));
+function panel() {
+  const side = $('side');
+  if (!open) {
+    const full = S.lots.filter(l => l.risk !== null), list = [...full].sort((a, b) => b.risk - a.risk);
+    side.replaceChildren(el('div', {}, el('h2', { textContent: 'Les lots, du plus au moins menacé' }), el('p', { className: 'note', textContent: 'Risque moyen des arbres, sur 100' })),
+      el('div', { className: 'lots' }, ...[...list, ...S.lots.filter(l => l.risk === null)].map(l => el('button', { type: 'button', onclick: () => zoom(l.id) },
+        el('b', { textContent: `Lot ${l.id}` }), el('span', {}, el('small', { textContent: soilName(l) }), bar(l.risk, l.risk === null ? '#ccc' : riskColor(l.risk))), el('b', { textContent: l.risk === null ? 'vide' : num(l.risk) })))),
+      list.length > 1 ? el('p', { style: { 'font-weight': 600 }, textContent: `${list[0].risk - list.at(-1).risk > .05 ? `${num(+(list[0].risk - list.at(-1).risk).toFixed(1))} points séparent le lot ${list[0].id} du lot ${list.at(-1).id}, avec la même pluie.` : 'Tous les lots ont le même risque.'}` }) : null);
+    return;
+  }
+  const l = lot(open), t = picked === null ? null : l.trees[picked], a = l.advice;
+  const select = el('select', { 'aria-label': 'Nature du sol', style: { width: '100%' }, onchange: e => send({ lot_id: open, soil: e.target.value }) });
+  for (const s of S.soils) select.add(new Option(s.label, s.id, false, s.id === l.soil));
+  side.replaceChildren(
+    el('h2', { textContent: `Lot ${l.id}` }), select,
+    el('div', { className: 'score', style: { '--c': l.risk === null ? 'var(--soft)' : riskColor(l.risk) } }, el('b', { textContent: l.risk === null ? '–' : num(l.risk) }), el('p', { className: 'note', textContent: `risque moyen sur 100. ${l.high} arbre${l.high > 1 ? 's' : ''} sur ${l.trees.length} à 75 ou plus.` })),
+    el('div', { className: 'pair' }, ...[[`Près de la route (${l.near.count})`, l.near.risk], [`Plus loin (${l.far.count})`, l.far.risk]].map(([name, v]) =>
+      el('div', {}, el('p', {}, el('span', { textContent: name }), el('b', { textContent: v === null ? 'aucun' : num(v) })), bar(v, v === null ? '#ccc' : riskColor(v))))),
+    el('p', { textContent: !a ? 'Aucune matière connue ne convient à ce sol.' : l.high ? `Il faut ${num(a.needed)} t de ${a.label[0].toLowerCase() + a.label.slice(1)} pour ces ${l.high} arbre${l.high > 1 ? 's' : ''}. ${a.collected ? `Vous en avez ${num(a.collected)} t, de quoi en couvrir ${a.covers}.` : 'Vous n\'en avez pas encore.'}` : 'Aucun arbre n\'atteint 75 : ce lot n\'est pas prioritaire.' }),
+    el('div', { className: 'tools', style: { margin: 0 } }, el('a', { className: 'primary', href: `/graphe?sol=${l.soil}`, textContent: 'Quels déchets pour ce sol ?' })),
+    el('div', { className: 'total', style: { display: 'block', margin: 0, 'font-weight': 400, 'font-size': '.95rem' } },
+      el('p', { textContent: t?.parts ? `Arbre à ${num(t.road_m)} m de la route : chaleur ${num(t.parts.heat)} + manque d'eau ${num(t.parts.rain)} + sol ${num(t.parts.soil)} = ${num(t.risk)}.` : 'Cliquez sur un arbre pour son calcul, ou sur le sol pour en planter un.' }),
+      t ? el('button', { className: 'link', textContent: 'Retirer cet arbre', onclick: () => removeTree(picked) }) : null));
+}
+
+/* ---------- one dot per tree ---------- */
+function strip() {
+  const lots = [...S.lots].sort((a, b) => S.soils.findIndex(s => s.id === a.soil) - S.soils.findIndex(s => s.id === b.soil) || (a.id < b.id ? -1 : 1));
+  const all = S.lots.flatMap(l => l.trees.map(t => t.risk)).filter(r => r !== undefined), lo = Math.min(45, Math.floor(Math.min(...all, 45) / 5) * 5);
+  const x = r => 190 + (r - lo) / (100 - lo) * 980, rowH = 42, svg = $('strip'), kids = [];
+  svg.setAttribute('viewBox', `0 0 1200 ${lots.length * rowH + 34}`);
+  for (let v = Math.ceil(lo / 10) * 10; v <= 100; v += 10) kids.push(svgEl('line', { x1: x(v), x2: x(v), y1: 0, y2: lots.length * rowH, stroke: 'rgb(29 59 54 / .1)' }), svgEl('text', { class: 'soft', x: x(v), y: lots.length * rowH + 20, 'text-anchor': 'middle' }, v));
+  kids.push(svgEl('line', { x1: x(75), x2: x(75), y1: 0, y2: lots.length * rowH, stroke: '#b5402f', 'stroke-width': 2, 'stroke-dasharray': '6 5' }));
+  lots.forEach((l, i) => {
+    const y = i * rowH + rowH / 2;
+    kids.push(svgEl('text', { x: 0, y: y + 5 }, `Lot ${l.id}`), svgEl('text', { class: 'soft', x: 52, y: y + 5 }, l.soil_label), svgEl('line', { x1: 180, x2: 1180, y1: y, y2: y, stroke: 'rgb(29 59 54 / .14)' }));
+    l.trees.forEach((t, j) => { if (t.risk !== undefined) kids.push(svgEl('circle', { cx: x(t.risk), cy: y + (j * 7 % 5 - 2) * 4, r: 5, fill: t.road_m <= S.farm.near ? '#2b7d9c' : '#b98a4a', 'fill-opacity': .78, stroke: '#fff' })); });
+    if (l.risk !== null) kids.push(svgEl('rect', { x: x(l.risk) - 2, y: y - 16, width: 4, height: 32, rx: 2, fill: '#1d3b36' }));
+  });
+  svg.replaceChildren(...kids);
+}
+
+/* ---------- compare two lots ---------- */
+const ask = guard(async () => {
+  if ($('a').value === $('b').value) return toast('Choisissez deux lots différents.');
+  $('go').disabled = true;
+  try { const r = await api('explain', { lot_id: $('a').value, compare_lot_id: $('b').value, language: lang }); asked = true; $('answer').hidden = false; $('answer-t').textContent = r.text; }
+  finally { $('go').disabled = false; }
+});
+$('ask').addEventListener('submit', e => { e.preventDefault(); ask(); });
+for (const b of document.querySelectorAll('[data-lang]')) b.addEventListener('click', () => {
+  lang = b.dataset.lang; for (const o of document.querySelectorAll('[data-lang]')) o.setAttribute('aria-pressed', o === b);
+  if (asked) ask();
+});
+
+/* ---------- controls ---------- */
+$('slope').addEventListener('input', () => { $('slope-out').textContent = $('slope').value + ' %'; S.settings.slope = +$('slope').value; drawRoad(); send({ slope: +$('slope').value }); });
+for (const b of $('flow').children) b.addEventListener('click', () => send({ flow: +b.dataset.d }));
+const paint = start((state, reset) => {
+  const first = !S; S = state;
+  if (first) for (const id of ['a', 'b']) for (const l of S.lots) $(id).add(new Option(`Lot ${l.id}`, l.id));
+  if (first || reset) { $('a').value = 'F'; $('b').value = 'H'; asked = false; $('answer').hidden = true; }
+  else if (asked) { asked = false; $('answer').hidden = true; }
+  if (picked !== null && open && picked >= lot(open).trees.length) picked = null;
+  setDrought($('drought'), S); $('slope').value = S.settings.slope; $('slope-out').textContent = num(S.settings.slope) + ' %';
+  for (const b of $('flow').children) b.setAttribute('aria-pressed', +b.dataset.d === S.settings.flow);
+  $('soil-notes').textContent = S.soils.map(s => `${s.label.replace('Sol ', '')} ${s.vulnerability}`).join(', ') + '.';
+  const want = new URLSearchParams(location.search).get('lot');
+  if (reset) zoom(null); else if (first && S.lots.some(l => l.id === want)) zoom(want); else { drawFarm(); panel(); }
+  strip();
 });
 droughtButton($('drought'), s => paint(s));
+window.dawraFarm = () => ({ S, open, picked, zoom });
 </script>
 </body>
 </html>
